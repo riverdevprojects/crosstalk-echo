@@ -3,7 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var themes: ThemeStore
-    @State private var showingRules = false
+    @State private var showingPractice = false
 
     var body: some View {
         VStack(spacing: Style.gap) {
@@ -22,12 +22,14 @@ struct HomeView: View {
             Button("Change Theme") { app.screen = .themes }
                 .buttonStyle(.secondaryBox)
 
-            Button("How to play") { showingRules = true }
+            Button("How to play") { showingPractice = true }
                 .buttonStyle(.textLink)
                 .padding(.bottom, Style.gap)
         }
         .screen()
-        .sheet(isPresented: $showingRules) { RulesView() }
+        .fullScreenCover(isPresented: $showingPractice) {
+            PracticeTutorialView()
+        }
     }
 }
 

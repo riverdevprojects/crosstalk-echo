@@ -35,6 +35,7 @@ final class ScreenSnapshotTests: XCTestCase {
         _ name: String,
         dark: Bool = false,
         textSize: DynamicTypeSize = .large,
+        phoneSizes: [(String, CGSize)]? = nil,
         @ViewBuilder _ view: () -> V
     ) throws {
         let app = AppModel()
@@ -43,7 +44,7 @@ final class ScreenSnapshotTests: XCTestCase {
         let templates = PartyTemplateStore(defaults: UserDefaults(suiteName: "snap-\(UUID())")!)
         templates.save(name: "Friday crew", playerNames: ["Alex", "Bea", "Cam", "Dana", "Eli", "Fern"])
 
-        for (device, size) in sizes {
+        for (device, size) in phoneSizes ?? sizes {
             let content = view()
                 .environmentObject(app)
                 .environmentObject(themes)
@@ -117,6 +118,35 @@ final class ScreenSnapshotTests: XCTestCase {
         s.recordWinner(0)
         try render("13-results") { GameView(session: s) }
         try render("13-results", dark: true) { GameView(session: s) }
+    }
+
+    func testRenderPracticeTutorial() throws {
+        let model = PracticeTutorialModel()
+        let phones = [sizes[0], ("iPhone17ProMax", CGSize(width: 440, height: 956))]
+
+        func capture(_ name: String, at step: PracticeTutorialModel.Step) throws {
+            XCTAssertEqual(model.step, step)
+            try render("practice-\(name)", textSize: .xxxLarge, phoneSizes: phones) {
+                PracticeTutorialView(model: model, staticPointer: true)
+            }
+        }
+
+        try capture("01-intro", at: .intro)
+        model.advance(expected: .intro)
+        try capture("02-reveal", at: .reveal(0))
+        for index in 0..<model.samples.count {
+            model.advance(expected: .reveal(index))
+            if index == 0 { try capture("03-word", at: .card(index)) }
+            if index == 1 { try capture("04-echo", at: .card(index)) }
+            model.advance(expected: .card(index))
+        }
+        try capture("05-first-hint", at: .firstHint)
+        model.advance(expected: .firstHint)
+        try capture("06-second-hint", at: .secondHint)
+        model.advance(expected: .secondHint)
+        try capture("07-selection", at: .winner)
+        model.advance(expected: .winner, teamIndex: model.guessingTeam.index)
+        try capture("08-result", at: .results)
     }
 
     /// Worst case for the screens that don't scroll: 20 players with
