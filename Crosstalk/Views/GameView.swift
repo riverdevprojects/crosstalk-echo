@@ -18,7 +18,9 @@ struct GameView: View {
         }
 
         VStack(spacing: 0) {
-            if !isResults {
+            if session.phase == .hinting {
+                AfterHoursHeader(actionTitle: "Quit") { confirmingQuit = true }
+            } else if !isResults {
                 TopBar(leading: ("Quit", { confirmingQuit = true }))
             }
 
@@ -46,6 +48,13 @@ struct GameView: View {
             }
             .frame(maxHeight: .infinity)
             .settlesAfterChange(of: session.phase)
+        }
+        .background {
+            if session.phase == .hinting {
+                AfterHours.ink
+                    .padding(.horizontal, -Style.screenMargin)
+                    .ignoresSafeArea()
+            }
         }
         .screen()
         .animation(reduceMotion ? Style.fade : Style.push, value: session.phase)
@@ -328,71 +337,132 @@ struct HintView: View {
         "\(heading(turn)): \(turn.player.name), \(turn.team.name)"
     }
 
+    @State private var showingRules = false
+
+    private static let cue = (
+        title: "Say a clue.",
+        detail: "Let the Echos guess before you move on."
+    )
+
     var body: some View {
         let turn = session.currentHint
-        let round = session.round
-        let otherTeam = session.teams[1 - turn.team.index]
-        let teamColor = Style.team(turn.team.index)
         let _ = forward.update(to: turn.number, layoutDirection: layoutDirection) { _, _ in false }
 
-        VStack(spacing: Style.gap) {
-            Spacer()
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Spacer(minLength: Style.gap)
 
-            // Old and new hinter overlap while they slide.
-            ZStack {
-                VStack(spacing: Style.tightGap) {
-                    Text(Self.heading(turn))
-                        .font(Style.headline)
-                        .foregroundStyle(teamColor)
-                    Text(turn.player.name)
-                        .font(Style.display)
-                        .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(2)
-                    Text(turn.team.name)
-                        .font(Style.headline)
-                        .foregroundStyle(teamColor)
+                    ZStack {
+                        hinter(turn)
+                            .id(turn.number)
+                            .transition(Style.screenTransition(forward, reduceMotion: reduceMotion))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: min(254, proxy.size.height * 0.36))
+                    .background {
+                        LinearGradient(colors: [AfterHours.card, AfterHours.cardLight], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .overlay(alignment: .bottomTrailing) {
+                                ZStack {
+                                    ForEach([164, 204, 244], id: \.self) { diameter in
+                                        Circle()
+                                            .stroke(AfterHours.cool.opacity(0.25), lineWidth: 1)
+                                            .frame(width: CGFloat(diameter), height: CGFloat(diameter))
+                                    }
+                                }
+                                .offset(x: 112, y: 114)
+                                .accessibilityHidden(true)
+                                .allowsHitTesting(false)
+                            }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            .strokeBorder(AfterHours.cool.opacity(0.38))
+                            .allowsHitTesting(false)
+                    }
+
+                    reminder(showdown: turn.isShowdown)
+                        .padding(.top, 20)
+
+                    Spacer(minLength: Style.gap)
+
+                    Button { showingRules = true } label: {
+                        Text("How to play")
+                            .underline()
+                            .font(.subheadline)
+                            .foregroundStyle(AfterHours.cool)
+                            .frame(minWidth: Style.minTouchTarget, minHeight: Style.minTouchTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button("Next hint", action: nextHint)
+                        .buttonStyle(AfterHoursButton())
+                        .accessibilityHint("No one got it.")
+                        .padding(.top, Style.tightGap)
+                    Button("Echo got it") { session.exitRound() }
+                        .buttonStyle(AfterHoursButton(primary: false))
+                        .accessibilityHint("Choose whose Echo said the word.")
+                        .padding(.top, 10)
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(Self.spoken(turn))
-                .id(turn.number)
-                .transition(Style.screenTransition(forward, reduceMotion: reduceMotion))
-            }
-
-            Spacer()
-
-            VStack(alignment: .leading, spacing: Style.tightGap) {
-                Text(turn.isShowdown ? "Showdown" : "Guessing")
-                    .font(Style.headline)
-                guessLine("First", echo: round.echo(of: otherTeam), team: otherTeam)
-                guessLine("Then", echo: round.echo(of: turn.team), team: turn.team)
-                Text(turn.isShowdown
-                     ? "Both Echos guess until one runs out of guesses."
-                     : "\(GameRules.guessesPerEcho) guesses each.")
-                    .font(turn.isShowdown ? Style.captionStrong : Style.caption)
-                    .foregroundStyle(turn.isShowdown ? Style.ink : Style.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .box(filled: false)
-            .accessibilityElement(children: .combine)
-
-            Button("Next hint", action: nextHint)
-                .buttonStyle(.primaryBox)
-                .accessibilityHint("No one got it.")
-            Button("Echo got it") { session.exitRound() }
-                .buttonStyle(.secondaryBox)
-                .accessibilityHint("Ends the round.")
                 .padding(.bottom, Style.gap)
+                .frame(minHeight: proxy.size.height)
+            }
         }
+        .font(.body)
+        .foregroundStyle(AfterHours.text)
         .animation(reduceMotion ? Style.fade : Style.push, value: turn.number)
+        .sheet(isPresented: $showingRules) { RulesView() }
     }
 
-    /// "First: Bea (Team 2)", with the order label in that team's color.
-    private func guessLine(_ order: String, echo: Player, team: Team) -> some View {
-        (Text("\(order): ").font(Style.captionStrong).foregroundColor(Style.team(team.index))
-            + Text("\(echo.name) (\(team.name))").font(Style.caption))
-            .fixedSize(horizontal: false, vertical: true)
+    private func hinter(_ turn: HintTurn) -> some View {
+        let accent = turn.team.index == 0 ? AfterHours.cool : AfterHours.warm
+        return VStack(spacing: 12) {
+            Text(Self.heading(turn).uppercased())
+                .font(.footnote.bold())
+                .tracking(1.8)
+                .foregroundStyle(AfterHours.text.opacity(0.9))
+            Text(turn.player.name)
+                .font(Style.font(turn.player.name.count > 10 ? 44 : 76, weight: .bold, relativeTo: .largeTitle))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(turn.team.name)
+                .font(.subheadline.bold())
+                .foregroundStyle(accent)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background(accent.opacity(0.12), in: Capsule())
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 22)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Self.spoken(turn))
+    }
+
+    private func reminder(showdown: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Style.tightGap) {
+            Text(Self.cue.title).font(.subheadline.bold())
+            Text(Self.cue.detail)
+                .font(.subheadline)
+                .foregroundStyle(AfterHours.muted)
+            if showdown {
+                Text("Showdown: Both Echos keep guessing until one runs out of guesses.")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AfterHours.warm)
+                    .padding(.top, Style.hairGap)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 15)
+        .background(AfterHours.panel, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .strokeBorder(AfterHours.line)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

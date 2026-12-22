@@ -31,51 +31,148 @@ struct HomeView: View {
     }
 }
 
+enum AfterHours {
+    static let ink = Color(red: 17 / 255, green: 23 / 255, blue: 41 / 255)
+    static let text = Color(red: 243 / 255, green: 244 / 255, blue: 253 / 255)
+    static let cool = Color(red: 181 / 255, green: 196 / 255, blue: 250 / 255)
+    static let warm = Color(red: 255 / 255, green: 200 / 255, blue: 145 / 255)
+    static let muted = Color(red: 193 / 255, green: 203 / 255, blue: 226 / 255)
+    static let panel = Color(red: 28 / 255, green: 38 / 255, blue: 63 / 255)
+    static let card = Color(red: 25 / 255, green: 39 / 255, blue: 70 / 255)
+    static let cardLight = Color(red: 48 / 255, green: 69 / 255, blue: 121 / 255)
+    static let line = cool.opacity(0.28)
+}
+
+struct AfterHoursHeader: View {
+    let actionTitle: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: Style.gap) {
+            Text("Crosstalk")
+                .font(Style.font(24, weight: .bold, relativeTo: .title2))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Button(action: action) {
+                Text(actionTitle)
+                    .font(.subheadline)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .frame(minWidth: Style.minTouchTarget, minHeight: Style.minTouchTarget)
+                    .overlay(Capsule().strokeBorder(AfterHours.line))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .layoutPriority(1)
+        }
+        .foregroundStyle(AfterHours.text)
+        .padding(.vertical, Style.tightGap)
+    }
+}
+
+struct AfterHoursButton: ButtonStyle {
+    var primary = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return configuration.label
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 36)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .overlay(alignment: .trailing) {
+                if primary {
+                    Image(systemName: "chevron.forward")
+                        .font(.subheadline.bold())
+                        .padding(.trailing, 16)
+                        .accessibilityHidden(true)
+                }
+            }
+            .foregroundStyle(primary ? AfterHours.ink : AfterHours.text)
+            .background(primary ? AfterHours.cool : AfterHours.panel, in: shape)
+            .overlay(shape.strokeBorder(primary ? Color.clear : AfterHours.line))
+            .contentShape(shape)
+            .opacity(configuration.isPressed ? Style.pressedOpacity : 1)
+    }
+}
+
 struct RulesView: View {
     @Environment(\.dismiss) private var dismiss
 
-    private struct Rule: Identifiable {
+    private struct Rule {
         let title: String
         let text: String
-        var id: String { title }
         init(_ title: String, _ text: String) { self.title = title; self.text = text }
     }
 
-    private let rules: [Rule] = [
-        Rule("Teams", "Two teams of at least two. Both get the same word."),
-        Rule("The Echo", "One random player per team is the Echo. They don't know the word."),
-        Rule("Hints", "Teams take turns giving one spoken hint. Everyone but the Echo takes a turn."),
-        Rule("Too close", "A hint can't be too close to the word. The table decides."),
-        Rule("Guessing", "After a hint, the other team's Echo guesses first, then the hinting team's Echo. Two guesses each per hint."),
-        Rule("Showdown", "After \(GameRules.hintsBeforeShowdown) hints, both Echos guess until one runs out of guesses."),
-        Rule("Winning", "First Echo to say the word wins."),
-        Rule("The phone", "After each hint, tap Next hint, or Echo got it when an Echo says the word."),
+    private let rules = [
+        Rule("Check your card.", "The app splits \(GameRules.minPlayers)+ players into two teams. Both get the same word. One random player on each team is the Echo and doesn’t see it. Hide your card and pass the phone."),
+        Rule("Take turns giving clues.", "Team 1 starts. Teams alternate, and everyone except the Echos takes turns giving one spoken clue. Don’t get too close to the word. The table decides."),
+        Rule("Let the Echos guess.", "The Echo on the team that didn’t give the clue goes first, then the other Echo. Before Showdown, each gets \(GameRules.guessesPerEcho) guesses per hint."),
+        Rule("Keep going or score it.", "Tap Next hint if neither Echo gets it. The first Echo to say the word wins. Tap Echo got it and choose their team.")
     ]
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Button("Close") { dismiss() }.buttonStyle(.textLink)
-            }
+        VStack(spacing: Style.gap) {
+            AfterHoursHeader(actionTitle: "Close") { dismiss() }
             ScrollView {
-                VStack(alignment: .leading, spacing: Style.gap) {
-                    Text("How to play")
-                        .font(Style.title)
-                        .padding(.bottom, Style.gap)
-                    ForEach(rules) { rule in
-                        VStack(alignment: .leading, spacing: Style.tightGap) {
-                            Text(rule.title).font(Style.headline)
-                            Text(rule.text)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .box()
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("LEARN ONCE, THEN PLAY")
+                            .font(.footnote.bold())
+                            .tracking(1.5)
+                            .foregroundStyle(AfterHours.cool)
+                        Text("How to play")
+                            .font(Style.font(40, weight: .bold, relativeTo: .largeTitle))
+                            .accessibilityAddTraits(.isHeader)
                     }
+                    ForEach(rules.indices, id: \.self) { index in
+                        let rule = rules[index]
+                        HStack(alignment: .firstTextBaseline, spacing: 13) {
+                            Text("0\(index + 1)")
+                                .font(.footnote.bold().monospacedDigit())
+                                .foregroundStyle(AfterHours.cool)
+                            VStack(alignment: .leading, spacing: Style.hairGap) {
+                                Text(rule.title).font(.headline)
+                                Text(rule.text)
+                                    .font(.subheadline)
+                                    .foregroundStyle(AfterHours.text.opacity(0.9))
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                    }
+                    Rectangle()
+                        .fill(AfterHours.line)
+                        .frame(height: 1)
+                        .accessibilityHidden(true)
+                    (Text("Showdown: ").bold().foregroundColor(AfterHours.warm)
+                        + Text("After \(GameRules.hintsBeforeShowdown) hints, both Echos keep guessing until one runs out of guesses."))
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Got it") { dismiss() }
+                        .buttonStyle(AfterHoursButton())
                 }
-                .padding(.bottom, Style.screenMargin)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Style.padding)
+                .padding(.vertical, Style.tightGap)
+                .background {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(LinearGradient(colors: [AfterHours.cardLight, AfterHours.card, AfterHours.panel], startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .strokeBorder(AfterHours.cool.opacity(0.38))
+                        .allowsHitTesting(false)
+                }
+                .padding(.bottom, Style.gap)
             }
         }
-        .screen()
+        .padding(.horizontal, Style.screenMargin)
+        .foregroundStyle(AfterHours.text)
+        .background(AfterHours.ink.ignoresSafeArea())
     }
 }
