@@ -452,15 +452,18 @@ struct HintView: View {
 
     private func reminder(showdown: Bool) -> some View {
         VStack(alignment: .leading, spacing: Style.tightGap) {
-            Text(Self.cue.title).font(.subheadline.bold())
-            Text(Self.cue.detail)
-                .font(.subheadline)
-                .foregroundStyle(AfterHours.muted)
             if showdown {
-                Text("Showdown: Both Echos keep guessing until one runs out of guesses.")
-                    .font(.footnote.weight(.semibold))
+                Text("Showdown")
+                    .font(.subheadline.bold())
                     .foregroundStyle(AfterHours.warm)
-                    .padding(.top, Style.hairGap)
+                Text("Keep guessing until one Echo runs out.")
+                    .font(.subheadline)
+                    .foregroundStyle(AfterHours.muted)
+            } else {
+                Text(Self.cue.title).font(.subheadline.bold())
+                Text(Self.cue.detail)
+                    .font(.subheadline)
+                    .foregroundStyle(AfterHours.muted)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
