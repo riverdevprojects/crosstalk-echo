@@ -1,0 +1,63 @@
+name: Release check (opt-in)
+
+# Manual only. Does not run on push or pull_request and does not touch the
+# regular CI workflow. Unsigned: no certificates, profiles, or secrets are used.
+# See docs/release-checks.md.
+on:
+  workflow_dispatch:
+    inputs:
+      developer_dir:
+        description: "Optional developer directory of an installed Xcode 26+. Defaults to the macos-15 runner image's Xcode 26.3."
+        type: string
+        default: ""
+      device_name:
+        description: "Optional exact simulator name for the 1320x2868 captures. Leave empty to try iPhone 17 Pro Max, then iPhone 16 Pro Max."
+        type: string
+        default: ""
+      upload_artifacts:
+        description: "Attach the captures and logs to this workflow run as an Actions artifact."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  release-check:
+    name: Unsigned archive check and listing captures
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        env:
+          REQUESTED_DEVELOPER_DIR: ${{ inputs.developer_dir }}
+        run: |
+          developer_dir=${REQUESTED_DEVELOPER_DIR:-/Applications/Xcode_26.3.app/Contents/Developer}
+          [ -d "$developer_dir" ] || { echo "No such developer dir: $developer_dir"; ls -d /Applications/Xcode*; exit 1; }
+          export DEVELOPER_DIR="$developer_dir"
+          printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun simctl list runtimes
+
+      - name: Unsigned Release archive and privacy manifest check
+        run: bash tools/verify-release-archive.sh build/release-check
+
+      - name: Listing captures (native 1320x2868)
+        env:
+          DEVICE_NAME: ${{ inputs.device_name }}
+        run: bash tools/listing-capture.sh build/listing-captures
+
+      - name: Attach results to this run
+        if: ${{ always() && inputs.upload_artifacts }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-check
+          path: |
+            build/listing-captures/shots/
+            build/listing-captures/xcodebuild.log
+            build/release-check/archive.log
+          if-no-files-found: ignore
