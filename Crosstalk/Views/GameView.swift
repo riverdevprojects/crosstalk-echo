@@ -349,6 +349,30 @@ struct HintView: View {
         let _ = forward.update(to: turn.number, layoutDirection: layoutDirection) { _, _ in false }
 
         GeometryReader { proxy in
+            VStack(spacing: 0) {
+                hintContent(turn, cardHeight: min(254, proxy.size.height * 0.36))
+
+                VStack(spacing: 10) {
+                    Button("Next hint", action: nextHint)
+                        .buttonStyle(AfterHoursButton())
+                        .accessibilityHint("No one got it.")
+                    Button("Echo got it") { session.exitRound() }
+                        .buttonStyle(AfterHoursButton(primary: false))
+                        .accessibilityHint("Choose whose Echo said the word.")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, Style.tightGap)
+                .padding(.bottom, Style.gap)
+            }
+        }
+        .font(.body)
+        .foregroundStyle(AfterHours.text)
+        .animation(reduceMotion ? Style.fade : Style.push, value: turn.number)
+        .sheet(isPresented: $showingRules) { RulesView() }
+    }
+
+    private func hintContent(_ turn: HintTurn, cardHeight: CGFloat) -> some View {
+        GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
                     Spacer(minLength: Style.gap)
@@ -358,7 +382,7 @@ struct HintView: View {
                             .id(turn.number)
                             .transition(Style.screenTransition(forward, reduceMotion: reduceMotion))
                     }
-                    .frame(maxWidth: .infinity, minHeight: min(254, proxy.size.height * 0.36))
+                    .frame(maxWidth: .infinity, minHeight: cardHeight)
                     .background {
                         LinearGradient(colors: [AfterHours.card, AfterHours.cardLight], startPoint: .topLeading, endPoint: .bottomTrailing)
                             .overlay(alignment: .bottomTrailing) {
@@ -395,24 +419,10 @@ struct HintView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-
-                    Button("Next hint", action: nextHint)
-                        .buttonStyle(AfterHoursButton())
-                        .accessibilityHint("No one got it.")
-                        .padding(.top, Style.tightGap)
-                    Button("Echo got it") { session.exitRound() }
-                        .buttonStyle(AfterHoursButton(primary: false))
-                        .accessibilityHint("Choose whose Echo said the word.")
-                        .padding(.top, 10)
                 }
-                .padding(.bottom, Style.gap)
                 .frame(minHeight: proxy.size.height)
             }
         }
-        .font(.body)
-        .foregroundStyle(AfterHours.text)
-        .animation(reduceMotion ? Style.fade : Style.push, value: turn.number)
-        .sheet(isPresented: $showingRules) { RulesView() }
     }
 
     private func hinter(_ turn: HintTurn) -> some View {

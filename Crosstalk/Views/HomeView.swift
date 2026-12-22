@@ -153,8 +153,6 @@ struct RulesView: View {
                         + Text("After \(GameRules.hintsBeforeShowdown) hints, both Echos keep guessing until one runs out of guesses."))
                         .font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Got it") { dismiss() }
-                        .buttonStyle(AfterHoursButton())
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Style.padding)
@@ -168,8 +166,11 @@ struct RulesView: View {
                         .strokeBorder(AfterHours.cool.opacity(0.38))
                         .allowsHitTesting(false)
                 }
-                .padding(.bottom, Style.gap)
             }
+            Button("Got it") { dismiss() }
+                .buttonStyle(AfterHoursButton())
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, Style.gap)
         }
         .padding(.horizontal, Style.screenMargin)
         .foregroundStyle(AfterHours.text)
