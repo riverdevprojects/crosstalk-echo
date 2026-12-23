@@ -1,15 +1,26 @@
 import SwiftUI
 
-/// Enter everyone's names, or load a saved party.
+/// Enter everyone's names, or tap a saved party to start with it.
 struct SetupView: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var themes: ThemeStore
     @EnvironmentObject private var templates: PartyTemplateStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.staticPointers) private var staticPointers
 
     @State private var newName = ""
     @State private var showingSaveAlert = false
     @State private var partyName = ""
+    /// The party that was just saved: it gets the arrow and is scrolled into view.
+    @State private var pointedPartyID: UUID?
+    /// Why tapping a saved party only loaded it instead of starting.
+    @State private var partyNotice: String?
     @FocusState private var nameFieldFocused: Bool
+
+    /// `pointedPartyID` is only for screenshot fixtures; the app starts without one.
+    init(pointedPartyID: UUID? = nil) {
+        _pointedPartyID = State(initialValue: pointedPartyID)
+    }
 
     private var players: [Player] { app.draftPlayers }
     private var trimmedNewName: String { newName.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -19,50 +30,81 @@ struct SetupView: View {
     private var isFull: Bool { players.count >= GameRules.maxPlayers }
     private var canAdd: Bool { !trimmedNewName.isEmpty && !isDuplicate && !isFull }
     private var canStart: Bool { GameEngine.canStart(playerCount: players.count) }
+    /// While the name field is open, the bottom button adds the typed name.
+    private var isAdding: Bool { nameFieldFocused && !isFull }
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(leading: ("Back", { app.screen = .home }), trailing: saveAction)
+            TopBar(
+                leading: ("Back", { app.screen = .home }),
+                leadingIdentifier: "screen-back",
+                trailing: saveAction,
+                trailingIdentifier: "setup-save-party"
+            )
 
-            ScrollView {
-                VStack(spacing: Style.gap) {
-                    Text("Players")
-                        .font(Style.title)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: Style.gap) {
+                        Text("Players")
+                            .font(Style.title)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
 
-                    addField
+                        addField
 
-                    ForEach(players) { player in
-                        PlayerRow(name: player.name) { remove(player) }
+                        ForEach(players) { player in
+                            PlayerRow(name: player.name) { remove(player) }
+                        }
+
+                        if !templates.templates.isEmpty {
+                            savedParties
+                        }
                     }
-
-                    if !templates.templates.isEmpty {
-                        savedParties
+                    .padding(.bottom, Style.screenMargin)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: pointedPartyID) { id in
+                    guard let id else { return }
+                    // Wait a beat so the party's row exists before scrolling to it.
+                    DispatchQueue.main.async {
+                        if reduceMotion {
+                            proxy.scrollTo(id, anchor: .center)
+                        } else {
+                            withAnimation(Style.push) { proxy.scrollTo(id, anchor: .center) }
+                        }
                     }
                 }
-                .padding(.bottom, Style.screenMargin)
             }
-            .scrollDismissesKeyboard(.interactively)
 
             VStack(spacing: 8) {
                 Text(countText)
                     .font(Style.caption)
                     .foregroundStyle(Style.muted)
-                Button("Start Game") {
-                    app.startGame(names: players.map(\.name), theme: themes.selected)
+                if isAdding {
+                    Button("Add", action: add)
+                        .buttonStyle(.primaryBox)
+                        .disabled(!canAdd)
+                        .accessibilityIdentifier("setup-add-button")
+                } else {
+                    Button("Start Game") {
+                        app.startGame(names: players.map(\.name), theme: themes.selected)
+                    }
+                    .buttonStyle(.primaryBox)
+                    .disabled(!canStart)
+                    .accessibilityIdentifier("setup-start-button")
                 }
-                .buttonStyle(.primaryBox)
-                .disabled(!canStart)
             }
             .padding(.vertical, Style.gap)
         }
         .screen()
+        .onChange(of: nameFieldFocused) { focused in
+            // Typing again means the arrow has done its job.
+            if focused { pointedPartyID = nil }
+        }
         .alert("Save party", isPresented: $showingSaveAlert) {
             TextField("Party name", text: $partyName)
-            Button("Save") {
-                templates.save(name: partyName, playerNames: players.map(\.name))
-            }
-            .disabled(partyName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Save", action: saveParty)
+                .disabled(partyName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Saves these \(players.count) names for next time.")
@@ -93,26 +135,27 @@ struct SetupView: View {
                     .font(Style.body)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
-                    .submitLabel(.next)
+                    // Return only closes the keyboard. Typed text stays and is
+                    // never added by itself.
+                    .submitLabel(.done)
                     .focused($nameFieldFocused)
-                    .onSubmit(add)
+                    .onSubmit { nameFieldFocused = false }
                     .disabled(isFull)
                     .onChange(of: newName) { value in
                         if value.count > GameRules.maxNameLength {
                             newName = String(value.prefix(GameRules.maxNameLength))
                         }
                     }
-                Button("Add", action: add)
-                    .font(Style.headline)
-                    .foregroundStyle(Style.ink)
-                    // 44pt touch target without making the box any taller.
-                    .frame(minWidth: Style.minTouchTarget, minHeight: Style.minTouchTarget)
-                    .contentShape(Rectangle())
-                    .padding(.vertical, -10)
-                    .disabled(!canAdd)
-                    .opacity(canAdd ? 1 : Style.disabledOpacity)
+                    .accessibilityIdentifier("setup-name-field")
             }
             .box()
+            // The whole box opens the keyboard, not only the line of text.
+            // Focus is only ever set from a tap here or from `add()`.
+            .contentShape(RoundedRectangle(cornerRadius: Style.radius, style: .continuous))
+            .onTapGesture {
+                guard !isFull else { return }
+                nameFieldFocused = true
+            }
 
             if isDuplicate && !trimmedNewName.isEmpty {
                 Text("\(trimmedNewName) is already playing.")
@@ -133,50 +176,146 @@ struct SetupView: View {
             Text("Saved parties")
                 .font(Style.headline)
                 .padding(.top, Style.gap)
+            if let partyNotice {
+                Text(partyNotice)
+                    .font(Style.caption)
+                    .foregroundStyle(Style.muted)
+            }
             ForEach(templates.templates) { template in
-                Button {
-                    // Trim to the name limit before de-duplicating, so two long
-                    // names can't collapse into the same short one.
-                    let names = template.playerNames.map { String($0.prefix(GameRules.maxNameLength)) }
-                    app.draftPlayers = GameEngine.cleanNames(names)
-                        .prefix(GameRules.maxPlayers)
-                        .map { Player(name: $0) }
-                } label: {
-                    VStack(alignment: .leading, spacing: Style.hairGap) {
-                        Text(template.name).font(Style.headline)
-                        Text(template.playerNames.joined(separator: ", "))
-                            .font(Style.caption)
-                            .foregroundStyle(Style.muted)
-                            .lineLimit(2)
+                let isPointedAt = template.id == pointedPartyID
+                VStack(spacing: Style.tightGap) {
+                    if isPointedAt {
+                        SavedPartyPointer(animated: SavedPartyPointer.animates(
+                            reduceMotion: reduceMotion, staticPointers: staticPointers))
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .box(filled: false)
-                    .contentShape(Rectangle())
+                    partyButton(template, isPointedAt: isPointedAt)
                 }
-                .buttonStyle(.row)
-                .contextMenu {
-                    Button(role: .destructive) {
-                        templates.delete(template)
-                    } label: {
-                        Label("Delete party", systemImage: "trash")
-                    }
-                }
-                .accessibilityHint("Loads these names.")
-                // VoiceOver users reach Delete from the actions rotor.
-                .accessibilityAction(named: "Delete party") { templates.delete(template) }
+                .id(template.id)
             }
         }
     }
 
+    private func partyButton(_ template: PartyTemplate, isPointedAt: Bool) -> some View {
+        Button {
+            start(with: template)
+        } label: {
+            VStack(alignment: .leading, spacing: Style.hairGap) {
+                Text(template.name).font(Style.headline)
+                Text(template.playerNames.joined(separator: ", "))
+                    .font(Style.caption)
+                    .foregroundStyle(Style.muted)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .box(filled: false)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.row)
+        // Management actions stay available without a second tap on the party.
+        .contextMenu {
+            Button { load(template) } label: {
+                Label("Load names only", systemImage: "person.2")
+            }
+            Button(role: .destructive) {
+                templates.delete(template)
+            } label: {
+                Label("Delete party", systemImage: "trash")
+            }
+        }
+        .accessibilityValue(isPointedAt ? "Just saved" : "")
+        .accessibilityHint("Starts a game with these names.")
+        .accessibilityIdentifier("saved-party-\(template.name)")
+        // VoiceOver users reach these from the actions rotor.
+        .accessibilityAction(named: "Load names only") { load(template) }
+        .accessibilityAction(named: "Delete party") { templates.delete(template) }
+    }
+
+    /// Adds the typed name, clears the field and keeps the keyboard open for
+    /// the next one. Does nothing unless the name passes every check.
     private func add() {
         guard canAdd else { return }
         app.draftPlayers.append(Player(name: trimmedNewName))
         newName = ""
-        nameFieldFocused = true
+        partyNotice = nil
+        // At the player limit the field is disabled, so let go of focus and
+        // show Start Game again.
+        nameFieldFocused = !isFull
     }
 
     private func remove(_ player: Player) {
         app.draftPlayers.removeAll { $0.id == player.id }
+        partyNotice = nil
+    }
+
+    /// Tapping a saved party: load its names and start with the current theme.
+    /// A party that doesn't fit the 4 to 20 rules is only loaded.
+    private func start(with template: PartyTemplate) {
+        nameFieldFocused = false
+        pointedPartyID = nil
+        if !app.loadParty(template, theme: themes.selected) {
+            partyNotice = Self.notice(for: template)
+        } else {
+            partyNotice = nil
+        }
+    }
+
+    private func load(_ template: PartyTemplate) {
+        pointedPartyID = nil
+        let load = PartyLoad(template)
+        app.draftPlayers = load.names.map { Player(name: $0) }
+        partyNotice = nil
+    }
+
+    private static func notice(for template: PartyTemplate) -> String {
+        let load = PartyLoad(template)
+        if load.names.count >= GameRules.maxPlayers {
+            return "\(template.name) has more than \(GameRules.maxPlayers) names. The first \(GameRules.maxPlayers) are loaded."
+        }
+        return "\(template.name) has only \(load.names.count) \(load.names.count == 1 ? "name" : "names"). A game needs at least \(GameRules.minPlayers)."
+    }
+
+    /// The Save button in the alert. A failed save leaves every name where it was.
+    private func saveParty() {
+        guard let saved = app.saveDraftAsParty(name: partyName, into: templates) else { return }
+        nameFieldFocused = false
+        partyNotice = nil
+        pointedPartyID = saved.id
+        VoiceOver.announce("Saved \(saved.name). Tap it to start a game.")
+    }
+}
+
+/// A small downward arrow above a saved party. It bobs gently, or stays
+/// perfectly still with Reduce Motion (and in UI tests).
+struct SavedPartyPointer: View {
+    let animated: Bool
+
+    static func animates(reduceMotion: Bool, staticPointers: Bool = false) -> Bool {
+        !reduceMotion && !staticPointers
+    }
+
+    var body: some View {
+        Group {
+            if animated {
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                    let time = context.date.timeIntervalSinceReferenceDate
+                    arrow.offset(y: CGFloat(sin(time * 3.5)) * Style.pointerBob)
+                }
+            } else {
+                arrow
+            }
+        }
+        .frame(height: Style.minTouchTarget / 2)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Saved party below")
+        .accessibilityValue(animated ? "animated" : "static")
+        .accessibilityIdentifier("saved-party-pointer")
+    }
+
+    private var arrow: some View {
+        Image(systemName: "arrow.down")
+            .font(Style.icon)
+            .foregroundStyle(Style.ink)
     }
 }
 

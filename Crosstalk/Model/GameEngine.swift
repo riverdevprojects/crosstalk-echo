@@ -5,9 +5,6 @@ enum GameRules {
     static let minPlayers = 4
     static let maxPlayers = 20
     static let guessesPerEcho = 2
-    /// After this many hints, both Echos keep guessing until one of them
-    /// runs out of guesses.
-    static let hintsBeforeShowdown = 10
     /// Long enough for any real name; short enough to fit the big hint screen.
     static let maxNameLength = 20
 }
@@ -25,9 +22,6 @@ struct HintTurn: Equatable {
     let number: Int
     let team: Team
     let player: Player
-
-    /// Past the hint limit: both Echos guess until one runs out.
-    var isShowdown: Bool { number >= GameRules.hintsBeforeShowdown }
 }
 
 /// One word, with the Echos picked for it. Everything here is decided up front
@@ -43,6 +37,12 @@ struct Round: Equatable {
 
     func isEcho(_ player: Player) -> Bool { echoes.contains(player) }
 
+    /// Which team's Echo `player` is, matched by this game's player id, or nil
+    /// if they are not one of this round's two Echos.
+    func echoTeamIndex(of player: Player) -> Int? {
+        echoes.firstIndex { $0.id == player.id }
+    }
+
     /// Everyone on the team except its Echo, in team order.
     func hinters(of team: Team) -> [Player] {
         team.players.filter { $0 != echoes[team.index] }
@@ -57,7 +57,7 @@ struct Round: Equatable {
 
     /// Hints alternate between teams, Team 1 first. Within a team, hinters
     /// take turns in order and wrap around, so a bigger team simply cycles
-    /// through more people.
+    /// through more people. There is no hint limit: the pattern just keeps going.
     func hintTurn(_ number: Int) -> HintTurn {
         let team = teams[number % 2]
         let hinters = hinters(of: team)

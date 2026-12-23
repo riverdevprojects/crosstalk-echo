@@ -152,8 +152,9 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(session.hintNumber, 1)
 
         session.exitRound()
-        session.recordWinner(1)
-        XCTAssertEqual(session.phase, .results(winner: 1))
+        let echo = session.round.echoes[1]
+        session.recordWinner(echo)
+        XCTAssertEqual(session.phase, .results(echo: echo))
         XCTAssertEqual(session.scores, [0, 1])
     }
 
@@ -164,7 +165,7 @@ final class GameEngineTests: XCTestCase {
         for p in teams.flatMap(\.players) { session.markRevealed(p) }
         session.nextHint()
         session.exitRound()
-        session.recordWinner(0)
+        session.recordWinner(session.round.echoes[0])
 
         session.playAgain(theme: theme)
         XCTAssertEqual(session.teams, teams)
@@ -188,15 +189,6 @@ final class GameEngineTests: XCTestCase {
         session.playAgain(theme: theme)
         XCTAssertEqual(session.round.word, word)
         XCTAssertEqual(session.phase, .reveal(teamIndex: 0))
-    }
-
-    func testNoWinnerDoesNotScore() {
-        let session = GameSession(players: players(4), theme: theme, rng: SeededRNG(seed: 7))
-        for p in session.teams.flatMap(\.players) { session.markRevealed(p) }
-        session.exitRound()
-        session.recordWinner(nil)
-        XCTAssertEqual(session.scores, [0, 0])
-        XCTAssertEqual(session.phase, .results(winner: nil))
     }
 
     // MARK: Word display
@@ -293,18 +285,5 @@ final class GameEngineTests: XCTestCase {
         let store = ThemeStore(themes: themes, defaults: defaults)
         store.selectedID = "none"
         XCTAssertEqual(ThemeStore(themes: themes, defaults: defaults).selectedID, "none")
-    }
-
-    func testShowdownStartsAfterHintLimit() {
-        let session = GameSession(
-            players: ["Ana", "Ben", "Cy", "Di"].map { Player(name: $0) },
-            theme: theme,
-            rng: SeededRNG(seed: 1)
-        )
-        for p in session.teams.flatMap(\.players) { session.markRevealed(p) }
-        for _ in 1..<GameRules.hintsBeforeShowdown { session.nextHint() }
-        XCTAssertFalse(session.currentHint.isShowdown, "Hint 10 is still a normal hint")
-        session.nextHint()
-        XCTAssertTrue(session.currentHint.isShowdown, "Hint 11 starts the showdown")
     }
 }

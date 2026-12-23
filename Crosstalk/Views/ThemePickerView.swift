@@ -6,15 +6,11 @@ struct ThemePickerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(leading: ("Back", { app.screen = .home }))
+            ScreenTitleBar(title: "Theme") { app.screen = .home }
+                .padding(.bottom, Style.gap)
 
             ScrollView {
                 VStack(spacing: Style.gap) {
-                    Text("Theme")
-                        .font(Style.title)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.bottom, Style.gap)
-
                     ForEach(themes.themes) { theme in
                         Button {
                             themes.selectedID = theme.id
@@ -22,6 +18,7 @@ struct ThemePickerView: View {
                             ThemeRow(theme: theme, isSelected: theme.id == themes.selectedID)
                         }
                         .buttonStyle(.row)
+                        .accessibilityIdentifier("theme-\(theme.id)")
                     }
                 }
                 .padding(.bottom, Style.screenMargin)
@@ -63,16 +60,34 @@ private struct ThemeRow: View {
 /// Minimal top bar with optional text actions on each side.
 struct TopBar: View {
     var leading: (String, () -> Void)? = nil
+    /// Draws a small back arrow before the leading text.
+    var leadingArrow = false
+    var leadingIdentifier = ""
     var trailing: (String, () -> Void)? = nil
+    var trailingIdentifier = ""
 
     var body: some View {
         HStack {
             if let leading {
-                Button(leading.0, action: leading.1).buttonStyle(.textLink)
+                Button(action: leading.1) {
+                    HStack(spacing: Style.hairGap) {
+                        if leadingArrow {
+                            Image(systemName: "chevron.backward")
+                                .font(Style.backIcon)
+                                .accessibilityHidden(true)
+                        }
+                        Text(leading.0)
+                    }
+                }
+                .buttonStyle(.textLink)
+                .accessibilityLabel(leading.0)
+                .accessibilityIdentifier(leadingIdentifier)
             }
             Spacer()
             if let trailing {
-                Button(trailing.0, action: trailing.1).buttonStyle(.textLink)
+                Button(trailing.0, action: trailing.1)
+                    .buttonStyle(.textLink)
+                    .accessibilityIdentifier(trailingIdentifier)
             }
         }
         .frame(minHeight: Style.minTouchTarget)

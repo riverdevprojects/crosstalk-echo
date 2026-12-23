@@ -31,24 +31,49 @@ final class ScreenSnapshotTests: XCTestCase {
         return GameSession(players: names.map { Player(name: $0) }, theme: theme, rng: SeededRNG(seed: 42))
     }
 
+    /// Saved parties for the fixtures, in a throwaway defaults suite.
+    private static func sampleTemplates() -> (store: PartyTemplateStore, friday: PartyTemplate) {
+        let store = PartyTemplateStore(defaults: UserDefaults(suiteName: "snap-\(UUID())")!)
+        let friday = store.save(name: "Friday crew", playerNames: ["Alex", "Bea", "Cam", "Dana", "Eli", "Fern"])!
+        return (store, friday)
+    }
+
+    /// Stats shown by the Stats screenshots: a few finished rounds, recorded
+    /// into a throwaway defaults suite (never the real one).
+    private func sampleStats(_ stats: StatsStore) {
+        stats.record(CompletedRound(echoName: "Bea", clueGiverNames: ["Alex"]))
+        stats.record(CompletedRound(echoName: "Dana", clueGiverNames: ["Alex", "Cam", "Alex"]))
+        stats.record(CompletedRound(echoName: "Bea", clueGiverNames: ["Cam", "Eli"]))
+        stats.record(CompletedRound(echoName: "Fern", clueGiverNames: ["Eli", "Alex", "Cam", "Eli"]))
+    }
+
     private func render<V: View>(
         _ name: String,
         dark: Bool = false,
         textSize: DynamicTypeSize = .large,
         phoneSizes: [(String, CGSize)]? = nil,
+        withSampleStats: Bool = false,
+        templates preset: PartyTemplateStore? = nil,
+        draftNames: [String] = ["Alex", "Bea", "Cam"],
+        statsStore: StatsStore? = nil,
         @ViewBuilder _ view: () -> V
     ) throws {
-        let app = AppModel()
-        app.draftPlayers = ["Alex", "Bea", "Cam"].map { Player(name: $0) }
+        // Every fixture gets its own isolated stats: nothing here can touch
+        // the real ones.
+        let stats = statsStore ?? StatsStore(defaults: UserDefaults(suiteName: "snap-\(UUID())")!)
+        if withSampleStats { sampleStats(stats) }
+        let app = AppModel(stats: stats)
+        app.draftPlayers = draftNames.map { Player(name: $0) }
         let themes = ThemeStore(defaults: UserDefaults(suiteName: "snap-\(UUID())")!)
-        let templates = PartyTemplateStore(defaults: UserDefaults(suiteName: "snap-\(UUID())")!)
-        templates.save(name: "Friday crew", playerNames: ["Alex", "Bea", "Cam", "Dana", "Eli", "Fern"])
+        let templates = preset ?? Self.sampleTemplates().store
 
         for (device, size) in phoneSizes ?? sizes {
             let content = view()
                 .environmentObject(app)
                 .environmentObject(themes)
                 .environmentObject(templates)
+                .environmentObject(stats)
+                .environment(\.staticPointers, true)
                 .environment(\.dynamicTypeSize, textSize)
             let image = try snapshot(content, size: size, dark: dark)
             let data = try XCTUnwrap(image.pngData())
@@ -91,8 +116,19 @@ final class ScreenSnapshotTests: XCTestCase {
         try render("01-home") { HomeView() }
         try render("01-home", dark: true) { HomeView() }
         try render("02-themes") { ThemePickerView() }
+        try render("02-themes", dark: true) { ThemePickerView() }
         try render("03-setup") { SetupView() }
+        // Just after Save party: names cleared, the arrow over the new party
+        // (shown still, as it is with Reduce Motion).
+        let justSaved = Self.sampleTemplates()
+        try render("03b-setup-saved-party-arrow", templates: justSaved.store, draftNames: []) {
+            SetupView(pointedPartyID: justSaved.friday.id)
+        }
         try render("04-rules") { RulesView() }
+        try render("04b-settings") { SettingsView() }
+        try render("04c-stats-empty") { StatsView() }
+        try render("04d-stats", withSampleStats: true) { StatsView() }
+        try render("04d-stats", dark: true, withSampleStats: true) { StatsView() }
 
         let s = session()
         try render("05-reveal-team1") { GameView(session: s) }
@@ -110,12 +146,13 @@ final class ScreenSnapshotTests: XCTestCase {
         s.nextHint()
         try render("11-hint-2") { GameView(session: s) }
         try render("11-hint-2", dark: true) { GameView(session: s) }
-        for _ in 1..<GameRules.hintsBeforeShowdown { s.nextHint() }
-        try render("11b-showdown") { GameView(session: s) }
+        // Past hint 10 nothing changes: the same screen, still alternating.
+        for _ in 0..<10 { s.nextHint() }
+        try render("11b-hint-12") { GameView(session: s) }
         s.exitRound()
-        try render("12-who-said-it") { GameView(session: s) }
-        try render("12-who-said-it", dark: true) { GameView(session: s) }
-        s.recordWinner(0)
+        try render("12-which-echo-got-it") { GameView(session: s) }
+        try render("12-which-echo-got-it", dark: true) { GameView(session: s) }
+        s.recordWinner(s.round.echoes[0])
         try render("13-results") { GameView(session: s) }
         try render("13-results", dark: true) { GameView(session: s) }
     }
@@ -145,7 +182,7 @@ final class ScreenSnapshotTests: XCTestCase {
         try capture("06-second-hint", at: .secondHint)
         model.advance(expected: .secondHint)
         try capture("07-selection", at: .winner)
-        model.advance(expected: .winner, teamIndex: model.guessingTeam.index)
+        model.advance(expected: .winner, echo: model.guessingEcho)
         try capture("08-result", at: .results)
     }
 
@@ -165,11 +202,17 @@ final class ScreenSnapshotTests: XCTestCase {
         try render("23-stress-card-word", textSize: big) { CardView(name: names[0], card: .word("tug of war"), accent: Style.team1) {} }
         for p in s.teams.flatMap(\.players) { s.markRevealed(p) }
         try render("24-stress-hint", textSize: big) { GameView(session: s) }
-        for _ in 0..<GameRules.hintsBeforeShowdown { s.nextHint() }
-        try render("24b-stress-showdown", textSize: big) { GameView(session: s) }
+        for _ in 0..<11 { s.nextHint() }
+        try render("24b-stress-hint-12", textSize: big) { GameView(session: s) }
         s.exitRound()
-        try render("25-stress-who-said-it", textSize: big) { GameView(session: s) }
-        s.recordWinner(1)
+        try render("25-stress-which-echo-got-it", textSize: big) { GameView(session: s) }
+        s.recordWinner(s.round.echoes[1])
         try render("26-stress-results", textSize: big) { GameView(session: s) }
+
+        // Stats with the longest names.
+        let longStats = StatsStore(defaults: UserDefaults(suiteName: "snap-\(UUID())")!)
+        longStats.record(CompletedRound(echoName: names[0], clueGiverNames: [names[1], names[2], names[1]]))
+        longStats.record(CompletedRound(echoName: names[3], clueGiverNames: [names[2]]))
+        try render("27-stress-stats", textSize: big, statsStore: longStats) { StatsView() }
     }
 }

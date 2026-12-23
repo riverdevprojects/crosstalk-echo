@@ -18,10 +18,13 @@ struct GameView: View {
         }
 
         VStack(spacing: 0) {
+            // Back asks before it leaves, so one tap never discards a round.
             if session.phase == .hinting {
-                AfterHoursHeader(actionTitle: "Quit") { confirmingQuit = true }
+                AfterHoursHeader(actionTitle: "Back", showsBackArrow: true, actionIdentifier: "game-back") {
+                    confirmingQuit = true
+                }
             } else if !isResults {
-                TopBar(leading: ("Quit", { confirmingQuit = true }))
+                TopBar(leading: ("Back", { confirmingQuit = true }), leadingArrow: true, leadingIdentifier: "game-back")
             }
 
             // Overlap the old and new phase while they slide, instead of
@@ -36,8 +39,8 @@ struct GameView: View {
                         HintView(session: session)
                     case .pickWinner:
                         WinnerView(session: session)
-                    case let .results(winner):
-                        ResultsView(session: session, winner: winner) {
+                    case let .results(echo):
+                        ResultsView(session: session, echo: echo) {
                             session.playAgain(theme: themes.selected)
                         } onHome: {
                             app.goHome()
@@ -69,7 +72,7 @@ struct GameView: View {
             Button("End game", role: .destructive) { app.goHome() }
             Button("Keep playing", role: .cancel) {}
         } message: {
-            Text("The score will be lost.")
+            Text("The score will be lost. Rounds you already finished stay in Stats.")
         }
     }
 
@@ -355,10 +358,12 @@ struct HintView: View {
                 VStack(spacing: 10) {
                     Button("Next hint", action: nextHint)
                         .buttonStyle(AfterHoursButton())
-                        .accessibilityHint("No one got it.")
+                        .accessibilityHint("Neither Echo got it.")
+                        .accessibilityIdentifier("hint-next")
                     Button("Echo got it") { session.exitRound() }
                         .buttonStyle(AfterHoursButton(primary: false))
-                        .accessibilityHint("Choose whose Echo said the word.")
+                        .accessibilityHint("Choose which Echo said the word.")
+                        .accessibilityIdentifier("hint-echo-got-it")
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Style.tightGap)
@@ -405,7 +410,7 @@ struct HintView: View {
                             .allowsHitTesting(false)
                     }
 
-                    reminder(showdown: turn.isShowdown)
+                    reminder
                         .padding(.top, 20)
 
                     Spacer(minLength: Style.gap)
@@ -448,23 +453,15 @@ struct HintView: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Self.spoken(turn))
+        .accessibilityIdentifier("hint-current")
     }
 
-    private func reminder(showdown: Bool) -> some View {
+    private var reminder: some View {
         VStack(alignment: .leading, spacing: Style.tightGap) {
-            if showdown {
-                Text("Showdown")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(AfterHours.warm)
-                Text("Keep guessing until one Echo runs out.")
-                    .font(.subheadline)
-                    .foregroundStyle(AfterHours.muted)
-            } else {
-                Text(Self.cue.title).font(.subheadline.bold())
-                Text(Self.cue.detail)
-                    .font(.subheadline)
-                    .foregroundStyle(AfterHours.muted)
-            }
+            Text(Self.cue.title).font(.subheadline.bold())
+            Text(Self.cue.detail)
+                .font(.subheadline)
+                .foregroundStyle(AfterHours.muted)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -487,27 +484,35 @@ struct WinnerView: View {
     var body: some View {
         VStack(spacing: Style.gap) {
             Spacer()
-            Text("Who said it?")
+            Text("Which Echo got it?")
                 .font(Style.title)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("winner-heading")
             Spacer()
 
+            // The Echos' names are the choices; the team color and name just
+            // orient the phone holder. Choosing one is final (see
+            // GameSession.recordWinner); Back to hints changes nothing.
             ForEach(session.teams) { team in
+                let echo = session.round.echo(of: team)
                 Button {
-                    session.recordWinner(team.index)
+                    session.recordWinner(echo)
                 } label: {
                     VStack(spacing: 2) {
-                        Text(team.name)
-                        Text("Echo: \(session.round.echo(of: team).name)")
+                        Text(echo.name)
+                        Text("\(team.name) Echo")
                             .font(Style.caption)
                     }
                     .padding(.vertical, 8)
                 }
                 .buttonStyle(.teamBox(team.index))
+                .accessibilityLabel("\(echo.name), \(team.name) Echo")
+                .accessibilityIdentifier("winner-echo-\(team.index)")
             }
-            Button("No one") { session.recordWinner(nil) }
-                .buttonStyle(.secondaryBox)
             Button("Back to hints") { session.resumeHinting() }
                 .buttonStyle(.textLink)
+                .accessibilityIdentifier("winner-back")
                 .padding(.bottom, Style.gap)
         }
     }
@@ -517,7 +522,8 @@ struct WinnerView: View {
 
 struct ResultsView: View {
     @ObservedObject var session: GameSession
-    let winner: Int?
+    /// The Echo who said the word.
+    let echo: Player
     let onPlayAgain: () -> Void
     let onHome: () -> Void
 
@@ -525,6 +531,9 @@ struct ResultsView: View {
     /// The winner's point is added on screen once the screen has slid in.
     @State private var pointAdded = false
     @State private var bumping = false
+
+    /// The named Echo's team, the one that scored.
+    private var winner: Int? { session.round.echoTeamIndex(of: echo) }
 
     var body: some View {
         VStack(spacing: Style.gap) {
@@ -538,11 +547,14 @@ struct ResultsView: View {
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.5)
                     .lineLimit(2)
-                Text(winner.map { "\(session.teams[$0].name) wins" } ?? "No one got it")
+                Text("\(echo.name) got it")
                     .font(Style.headline)
                     .foregroundStyle(winner.map(Style.team) ?? Style.ink)
+                    .multilineTextAlignment(.center)
             }
             .accessibilityElement(children: .combine)
+            // Reads "The word was, <Word>, <Echo> got it".
+            .accessibilityIdentifier("results-summary")
 
             Spacer()
 
@@ -570,8 +582,10 @@ struct ResultsView: View {
 
             Button("Play again", action: onPlayAgain)
                 .buttonStyle(.primaryBox)
+                .accessibilityIdentifier("results-play-again")
             Button("Home", action: onHome)
                 .buttonStyle(.secondaryBox)
+                .accessibilityIdentifier("results-home")
                 .padding(.bottom, Style.gap)
         }
         .onAppear(perform: addPoint)

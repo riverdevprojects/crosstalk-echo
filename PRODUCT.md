@@ -24,10 +24,11 @@ Two teams race on the same word, and the guesser (the Echo) does not know it. Th
 - SwiftUI, iOS 16+, iPhone 8 and newer, iPhone only, portrait only. No third-party dependencies. Xcode 16+ project.
 - 4 to 20 players. Teams are "Team 1" and "Team 2" (no custom names), split fresh every game; uneven teams are fine.
 - Card reveal: each player taps their name once; after Hide the name is checked off and cannot be reopened.
-- Hint phase: Done (next hinter, alternating teams) or Exit (an Echo said the word). The app does not count guesses.
-- Round end: pick which team's Echo said the word (or no one), running score, "Play again with the same teams" (new word, new Echos, no repeated words in a sitting), Home.
+- Hint phase: Next hint (next hinter, alternating teams) or Echo got it. There is no hint limit and no special late phase: hint 11 and beyond behave like hint 1. The app does not count guesses. Back (small arrow) asks before leaving the game.
+- Round end: "Which Echo got it?" names the two Echos (no "No one" choice); Back to hints changes nothing; confirming credits that Echo, adds a point to their team's running score, and saves the result at once. Then "Play again with the same teams" (new word, new Echos, no repeated words in a sitting), Home.
+- Stats (Home > Settings > Stats): local, aggregate only (Best Echo by successful guesses; successful hints out of clues given, credited to the active hinter even across teams). People are identified by normalized name, never by per-game id. Practice and unfinished rounds never count. No network, accounts or telemetry.
 - Themes are data: one `Theme-*.json` per theme. Launch set and sizes are final: None 1,134; Food & Drink 371; Animals 266; Sports 265; Travel 247; Movies & TV 230; Pirate 156. None hides the theme name from the Echo.
-- Saved parties are name lists only. Selected theme is remembered locally.
+- Saved parties are name lists only. Tapping one starts the next game with the current theme; parties that don't fit 4 to 20 players are only loaded. Saving a party clears the entered names and points at the saved party. Selected theme is remembered locally.
 - Display name "Crosstalk", bundle ID com.riverdevprojects.crosstalk. Signing team is set by River.
 
 ## Brand Commitments

@@ -30,17 +30,28 @@ final class PartyTemplateStore: ObservableObject {
     }
 
     /// Saves names under `name`. Saving with an existing party name replaces it.
-    func save(name rawName: String, playerNames: [String]) {
+    /// Returns the saved party, or nil (and changes nothing) when the name or
+    /// the list of names is empty or the party couldn't be stored.
+    @discardableResult
+    func save(name rawName: String, playerNames: [String]) -> PartyTemplate? {
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         let names = GameEngine.cleanNames(playerNames)
-        guard !name.isEmpty, !names.isEmpty else { return }
+        guard !name.isEmpty, !names.isEmpty else { return nil }
+        let before = templates
+        let saved: PartyTemplate
         if let i = templates.firstIndex(where: { TextCleaning.key($0.name) == TextCleaning.key(name) }) {
             templates[i].name = name
             templates[i].playerNames = names
+            saved = templates[i]
         } else {
-            templates.append(PartyTemplate(name: name, playerNames: names))
+            saved = PartyTemplate(name: name, playerNames: names)
+            templates.append(saved)
         }
-        persist()
+        guard persist() else {
+            templates = before
+            return nil
+        }
+        return saved
     }
 
     func delete(_ template: PartyTemplate) {
@@ -48,9 +59,29 @@ final class PartyTemplateStore: ObservableObject {
         persist()
     }
 
-    private func persist() {
-        if let data = try? JSONEncoder().encode(templates) {
-            defaults.set(data, forKey: Self.key)
-        }
+    @discardableResult
+    private func persist() -> Bool {
+        guard let data = try? JSONEncoder().encode(templates) else { return false }
+        defaults.set(data, forKey: Self.key)
+        return true
+    }
+}
+
+/// What tapping a saved party does on the setup screen.
+struct PartyLoad: Equatable {
+    /// The names to put in the player list: cut to the name limit, then
+    /// de-duplicated by the one shared rule, and no more than the player limit.
+    let names: [String]
+    /// True only when the saved list, as cleaned, already fits the 4 to 20
+    /// player rules, so it is safe to start the game straight away. Older or
+    /// hand-edited parties that are too small or too big are only loaded.
+    let startsImmediately: Bool
+
+    init(_ template: PartyTemplate) {
+        // Trim to the name limit before de-duplicating, so two long names
+        // can't collapse into the same short one.
+        let cleaned = GameEngine.cleanNames(template.playerNames.map { String($0.prefix(GameRules.maxNameLength)) })
+        names = Array(cleaned.prefix(GameRules.maxPlayers))
+        startsImmediately = GameEngine.canStart(playerCount: cleaned.count)
     }
 }

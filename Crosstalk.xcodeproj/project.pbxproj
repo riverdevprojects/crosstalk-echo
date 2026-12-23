@@ -18,11 +18,19 @@
 			remoteGlobalIDString = A10000000000000000000010;
 			remoteInfo = Crosstalk;
 		};
+		A10000000000000000000079 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000010;
+			remoteInfo = Crosstalk;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000004 /* Crosstalk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Crosstalk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000005 /* CrosstalkTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CrosstalkTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000071 /* CrosstalkUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CrosstalkUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000061 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = Crosstalk/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -50,6 +58,11 @@
 			path = CrosstalkTests;
 			sourceTree = "<group>";
 		};
+		A10000000000000000000072 /* CrosstalkUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CrosstalkUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -67,6 +80,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000075 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -75,6 +95,7 @@
 			children = (
 				A10000000000000000000006 /* Crosstalk */,
 				A10000000000000000000007 /* CrosstalkTests */,
+				A10000000000000000000072 /* CrosstalkUITests */,
 				A10000000000000000000061 /* PrivacyInfo.xcprivacy */,
 				A10000000000000000000003 /* Products */,
 			);
@@ -85,6 +106,7 @@
 			children = (
 				A10000000000000000000004 /* Crosstalk.app */,
 				A10000000000000000000005 /* CrosstalkTests.xctest */,
+				A10000000000000000000071 /* CrosstalkUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -137,6 +159,29 @@
 			productReference = A10000000000000000000005 /* CrosstalkTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		A10000000000000000000073 /* CrosstalkUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000080 /* Build configuration list for PBXNativeTarget "CrosstalkUITests" */;
+			buildPhases = (
+				A10000000000000000000074 /* Sources */,
+				A10000000000000000000075 /* Frameworks */,
+				A10000000000000000000076 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000077 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000072 /* CrosstalkUITests */,
+			);
+			name = CrosstalkUITests;
+			packageProductDependencies = (
+			);
+			productName = CrosstalkUITests;
+			productReference = A10000000000000000000071 /* CrosstalkUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -151,6 +196,10 @@
 						CreatedOnToolsVersion = 16.0;
 					};
 					A10000000000000000000020 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = A10000000000000000000010;
+					};
+					A10000000000000000000073 = {
 						CreatedOnToolsVersion = 16.0;
 						TestTargetID = A10000000000000000000010;
 					};
@@ -172,6 +221,7 @@
 			targets = (
 				A10000000000000000000010 /* Crosstalk */,
 				A10000000000000000000020 /* CrosstalkTests */,
+				A10000000000000000000073 /* CrosstalkUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -186,6 +236,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000076 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -209,6 +266,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000074 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -216,6 +280,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000010 /* Crosstalk */;
 			targetProxy = A10000000000000000000025 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000077 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000010 /* Crosstalk */;
+			targetProxy = A10000000000000000000079 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -437,6 +506,40 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000081 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.riverdevprojects.crosstalkUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Crosstalk;
+			};
+			name = Debug;
+		};
+		A10000000000000000000082 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.riverdevprojects.crosstalkUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Crosstalk;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -463,6 +566,15 @@
 			buildConfigurations = (
 				A10000000000000000000051 /* Debug */,
 				A10000000000000000000052 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000080 /* Build configuration list for PBXNativeTarget "CrosstalkUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000081 /* Debug */,
+				A10000000000000000000082 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

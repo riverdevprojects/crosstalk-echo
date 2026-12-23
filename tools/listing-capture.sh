@@ -30,7 +30,7 @@ EXPECT_HEIGHT=${EXPECT_HEIGHT:-2868}
 SCREEN_TIMEOUT=${SCREEN_TIMEOUT:-180}
 
 # Keep in sync with ListingCaptureTests.testPresentListingScreens (same order).
-SCREENS="01-home 02-themes 03-setup 04-reveal 05-card-word 06-card-echo 07-hint 08-who-said-it 09-results"
+SCREENS="01-home 02-themes 03-setup 04-reveal 05-card-word 06-card-echo 07-hint 08-who-said-it 09-results 10-settings 11-stats"
 
 require_toolchain iphonesimulator
 require_tool python3

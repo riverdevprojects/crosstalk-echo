@@ -141,6 +141,10 @@ enum Style {
 
     static let icon = Font.body.weight(.semibold)
     static let smallIcon = Font.footnote.weight(.semibold)
+    /// The small arrow beside Back and beside a screen's title.
+    static let backIcon = Font.subheadline.weight(.semibold)
+    /// How far the saved-party arrow bobs (not at all with Reduce Motion).
+    static let pointerBob: CGFloat = 3
     static let checkSize: CGFloat = 18
     static let checkLineWidth: CGFloat = 2.5
 }
@@ -361,7 +365,7 @@ extension ButtonStyle where Self == RowButtonStyle {
     static var row: RowButtonStyle { RowButtonStyle() }
 }
 
-/// Small text button for top-bar actions like Back and Quit.
+/// Small text button for top-bar actions like Back.
 struct TextLinkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

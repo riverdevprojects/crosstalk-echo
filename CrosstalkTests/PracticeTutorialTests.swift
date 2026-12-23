@@ -60,19 +60,26 @@ final class PracticeTutorialTests: XCTestCase {
 
         let winner = model.guessingTeam.index
         XCTAssertNotEqual(winner, game.currentHint.team.index)
-        XCTAssertEqual(model.action, .chooseTeam(winner))
-        model.advance(expected: .winner, teamIndex: 1 - winner)
+        let echo = model.guessingEcho
+        let otherEcho = game.round.echo(of: game.teams[1 - winner])
+        XCTAssertEqual(model.action, .chooseEcho(echo.name))
+        XCTAssertEqual(model.action.title, echo.name)
+        model.advance(expected: .winner, echo: otherEcho)
         XCTAssertNotNil(model.feedback)
         XCTAssertEqual(game.phase, .pickWinner)
         XCTAssertEqual(game.scores, [0, 0])
-        model.advance(expected: .winner, teamIndex: winner)
-        model.advance(expected: .winner, teamIndex: winner)
+        // A hinter is not a choice either.
+        model.advance(expected: .winner, echo: game.currentHint.player)
+        XCTAssertEqual(game.phase, .pickWinner)
+        model.advance(expected: .winner, echo: echo)
+        model.advance(expected: .winner, echo: echo)
         XCTAssertNil(model.feedback)
         XCTAssertEqual(model.step, .results)
-        XCTAssertEqual(game.phase, .results(winner: winner))
+        XCTAssertEqual(game.phase, .results(echo: echo))
         XCTAssertEqual(game.scores[winner], 1)
         XCTAssertEqual(game.scores[1 - winner], 0)
-        XCTAssertEqual(model.resultHeading, "\(game.teams[winner].name) wins")
+        XCTAssertEqual(model.resultHeading, "\(echo.name) got it")
+        XCTAssertFalse(game.recordsStats, "Practice never writes stats")
         XCTAssertEqual(model.action, .done)
         XCTAssertTrue(model.advance(expected: .results))
     }
@@ -86,7 +93,7 @@ final class PracticeTutorialTests: XCTestCase {
         }
         first.advance(expected: .firstHint)
         first.advance(expected: .secondHint)
-        first.advance(expected: .winner, teamIndex: first.guessingTeam.index)
+        first.advance(expected: .winner, echo: first.guessingEcho)
 
         let fresh = PracticeTutorialModel()
         XCTAssertFalse(first.session === fresh.session)

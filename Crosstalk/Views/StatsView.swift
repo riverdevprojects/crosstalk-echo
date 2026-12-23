@@ -1,0 +1,146 @@
+import SwiftUI
+
+/// Home > Settings. For now it holds one entry, Stats.
+struct SettingsView: View {
+    @EnvironmentObject private var app: AppModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScreenTitleBar(title: "Settings") { app.screen = .home }
+                .padding(.bottom, Style.gap)
+
+            ScrollView {
+                VStack(spacing: Style.gap) {
+                    Button { app.screen = .stats } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: Style.hairGap) {
+                                Text("Stats").font(Style.headline)
+                                Text("Best Echo and hint success")
+                                    .font(Style.caption)
+                                    .foregroundStyle(Style.muted)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.forward")
+                                .font(Style.icon)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .box()
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.row)
+                    .accessibilityIdentifier("settings-stats")
+
+                    Text("Stats are kept on this phone only.")
+                        .font(Style.caption)
+                        .foregroundStyle(Style.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Style.hairGap)
+                }
+                .padding(.bottom, Style.screenMargin)
+            }
+        }
+        .screen()
+    }
+}
+
+/// Local, aggregate stats: who is the best Echo and whose hints land.
+struct StatsView: View {
+    @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var stats: StatsStore
+
+    var body: some View {
+        let book = stats.book
+        VStack(spacing: 0) {
+            ScreenTitleBar(title: "Stats") { app.screen = .settings }
+                .padding(.bottom, Style.gap)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: Style.gap) {
+                    if book.isEmpty {
+                        empty
+                    } else {
+                        section("Best Echo", caption: "Most successful guesses.")
+                        ForEach(Array(book.bestEchos.enumerated()), id: \.element.key) { index, record in
+                            echoRow(rank: index + 1, record)
+                        }
+
+                        section("Hint success", caption: "Clues that ended a round, out of clues given.")
+                            .padding(.top, Style.gap)
+                        ForEach(Array(book.hintLeaders.enumerated()), id: \.element.key) { index, record in
+                            hintRow(rank: index + 1, record)
+                        }
+
+                        Text("\(book.roundsCompleted) \(book.roundsCompleted == 1 ? "round" : "rounds") counted. Practice and unfinished rounds are not.")
+                            .font(Style.caption)
+                            .foregroundStyle(Style.muted)
+                            .padding(.top, Style.gap)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, Style.screenMargin)
+            }
+        }
+        .screen()
+    }
+
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: Style.tightGap) {
+            Text("No stats yet")
+                .font(Style.headline)
+            Text("Finish a round and name the Echo who got it. Practice and unfinished games are not counted.")
+                .font(Style.caption)
+                .foregroundStyle(Style.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .box(filled: false)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("stats-empty")
+    }
+
+    private func section(_ title: String, caption: String) -> some View {
+        VStack(alignment: .leading, spacing: Style.hairGap) {
+            Text(title)
+                .font(Style.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text(caption)
+                .font(Style.caption)
+                .foregroundStyle(Style.muted)
+        }
+    }
+
+    private func echoRow(rank: Int, _ record: PlayerRecord) -> some View {
+        let count = record.echoSuccesses
+        let detail = "\(count) \(count == 1 ? "guess" : "guesses")"
+        return row(rank: rank, name: record.displayName, detail: detail)
+            .accessibilityLabel("\(rank), \(record.displayName), \(count) successful \(count == 1 ? "guess" : "guesses")")
+            .accessibilityIdentifier("stats-echo-\(record.key)")
+    }
+
+    private func hintRow(rank: Int, _ record: PlayerRecord) -> some View {
+        let percent = record.hintPercent ?? 0
+        let detail = "\(record.hintSuccesses) of \(record.hintOpportunities) · \(percent)%"
+        return row(rank: rank, name: record.displayName, detail: detail)
+            .accessibilityLabel("\(rank), \(record.displayName), \(record.hintSuccesses) successful hints out of \(record.hintOpportunities), \(percent) percent")
+            .accessibilityIdentifier("stats-hint-\(record.key)")
+    }
+
+    private func row(rank: Int, name: String, detail: String) -> some View {
+        HStack(spacing: Style.gap) {
+            Text("\(rank)")
+                .font(Style.caption)
+                .foregroundStyle(Style.muted)
+                .monospacedDigit()
+            Text(name)
+                .font(Style.headline)
+                .lineLimit(2)
+            Spacer(minLength: Style.gap)
+            Text(detail)
+                .font(Style.body)
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+        }
+        .box()
+        .accessibilityElement(children: .combine)
+    }
+}

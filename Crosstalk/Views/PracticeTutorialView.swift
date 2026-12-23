@@ -29,7 +29,8 @@ final class PracticeTutorialModel: ObservableObject {
         case hide
         case nextHint
         case echoGotIt
-        case chooseTeam(Int)
+        /// Pick the Echo with this name.
+        case chooseEcho(String)
         case done
 
         var title: String {
@@ -39,7 +40,7 @@ final class PracticeTutorialModel: ObservableObject {
             case .hide: return "Hide"
             case .nextHint: return "Next hint"
             case .echoGotIt: return "Echo got it"
-            case let .chooseTeam(index): return "Team \(index + 1)"
+            case let .chooseEcho(name): return name
             case .done: return "Done"
             }
         }
@@ -58,7 +59,8 @@ final class PracticeTutorialModel: ObservableObject {
     init() {
         let players = ["Alex", "Bea", "Cam", "Dana"].map { Player(name: $0) }
         let theme = WordTheme(id: "practice-animals", name: "Animals", words: ["penguin"])
-        let game = GameSession(players: players, theme: theme, rng: PracticeGenerator())
+        // No stats store: practice never writes a real record.
+        let game = GameSession(players: players, theme: theme, rng: PracticeGenerator(), stats: nil)
         session = game
         samples = game.teams.flatMap { team -> [Sample] in
             let ordered = game.round.hinters(of: team) + [game.round.echo(of: team)]
@@ -73,7 +75,7 @@ final class PracticeTutorialModel: ObservableObject {
         case .card: return .hide
         case .firstHint: return .nextHint
         case .secondHint: return .echoGotIt
-        case .winner: return .chooseTeam(guessingTeam.index)
+        case .winner: return .chooseEcho(guessingEcho.name)
         case .results: return .done
         }
     }
@@ -90,18 +92,17 @@ final class PracticeTutorialModel: ObservableObject {
     var word: String { WordDisplay.format(session.round.word) }
 
     var resultHeading: String {
-        guard case let .results(winner) = session.phase, let winner else {
-            return "No one got it"
-        }
-        return "\(session.teams[winner].name) wins"
+        guard case let .results(echo) = session.phase else { return "" }
+        return "\(echo.name) got it"
     }
 
     /// Returns true only when the user has finished and the cover should close.
     /// Capturing the displayed step keeps an old button from advancing a new one.
+    /// `echo` is the Echo chosen on the winner step.
     @discardableResult
-    func advance(expected: Step, teamIndex: Int? = nil) -> Bool {
+    func advance(expected: Step, echo: Player? = nil) -> Bool {
         guard expected == step else { return false }
-        if step != .winner && teamIndex != nil { return false }
+        if step != .winner && echo != nil { return false }
 
         switch step {
         case .intro:
@@ -124,13 +125,13 @@ final class PracticeTutorialModel: ObservableObject {
             session.exitRound()
             step = .winner
         case .winner:
-            guard let teamIndex else { return false }
-            guard teamIndex == guessingTeam.index else {
-                feedback = "Not this time. \(guessingEcho.name) is on \(guessingTeam.name)."
+            guard let echo else { return false }
+            guard echo.id == guessingEcho.id else {
+                feedback = "Not this time. \(guessingEcho.name) said it first."
                 return false
             }
             feedback = nil
-            session.recordWinner(teamIndex)
+            guard session.recordWinner(echo) else { return false }
             step = .results
         case .results:
             return true
@@ -252,7 +253,7 @@ struct PracticeTutorialView: View {
             return "Sample player \(index + 1) of \(model.samples.count) · \(sample.team.name)"
         case .firstHint, .secondHint:
             return "Hint \(model.session.currentHint.number + 1) · \(model.session.currentHint.team.name)"
-        case .winner: return "PRACTICE · CHOOSE A TEAM"
+        case .winner: return "PRACTICE · NAME THE ECHO"
         case .results: return "PRACTICE SCORE"
         }
     }
@@ -264,7 +265,7 @@ struct PracticeTutorialView: View {
         case let .card(index): return model.samples[index].player.name
         case .firstHint, .secondHint:
             return "\(model.session.currentHint.player.name) gives a clue"
-        case .winner: return "Who said it?"
+        case .winner: return "Which Echo got it?"
         case .results: return model.resultHeading
         }
     }
@@ -314,7 +315,7 @@ struct PracticeTutorialView: View {
             Text("\(model.guessingEcho.name), the Echo on \(model.guessingTeam.name), says “\(model.word).” That’s right!")
         case .winner:
             Text("\(model.guessingEcho.name) said “\(model.word)” first.")
-            detail("Choose \(model.guessingTeam.name) to give them the point.")
+            detail("Choose \(model.guessingEcho.name) to give \(model.guessingTeam.name) the point.")
         case .results:
             resultsCard
         }
@@ -361,8 +362,8 @@ struct PracticeTutorialView: View {
                     .font(.title3.bold().monospacedDigit())
                     .foregroundStyle(AfterHours.cool)
             }
-            Text("The first Echo to say the word wins.")
-            detail("After \(GameRules.hintsBeforeShowdown) clues, Showdown begins.")
+            Text("The first Echo to say the word wins. There is no clue limit.")
+            detail("Practice rounds are never saved to Stats.")
         }
     }
 
@@ -370,9 +371,9 @@ struct PracticeTutorialView: View {
         let expected = model.step
         let action = model.action
         return VStack(spacing: 8) {
-            if case let .chooseTeam(correctIndex) = action {
+            if case .chooseEcho = action {
                 ForEach(model.session.teams) { team in
-                    teamChoice(team, expected: expected, highlighted: team.index == correctIndex)
+                    echoChoice(team, expected: expected, highlighted: team.index == model.guessingTeam.index)
                 }
             } else {
                 VStack(spacing: 3) {
@@ -395,29 +396,30 @@ struct PracticeTutorialView: View {
         case .reveal: return "Show this player’s card."
         case .hide: return "Hide this card and continue."
         case .nextHint: return "Neither Echo got it."
-        case .echoGotIt: return "Choose whose Echo said the word."
-        case .chooseTeam: return "Choose the team whose Echo guessed correctly."
+        case .echoGotIt: return "Choose which Echo said the word."
+        case .chooseEcho: return "Choose the Echo who guessed correctly."
         case .done: return "Return home."
         }
     }
 
-    private func teamChoice(_ team: Team, expected: PracticeTutorialModel.Step, highlighted: Bool) -> some View {
+    private func echoChoice(_ team: Team, expected: PracticeTutorialModel.Step, highlighted: Bool) -> some View {
         let echo = model.session.round.echo(of: team)
         return VStack(spacing: 3) {
             Button {
-                perform(expected: expected, teamIndex: team.index)
+                perform(expected: expected, echo: echo)
             } label: {
                 VStack(spacing: 2) {
-                    Text(team.name)
-                    Text("Echo: \(echo.name)").font(.subheadline)
+                    Text(echo.name)
+                    Text("\(team.name) Echo").font(.subheadline)
                 }
             }
             .buttonStyle(AfterHoursButton(primary: highlighted))
             .overlay {
                 if highlighted { actionBorder }
             }
-            .accessibilityHint(highlighted ? "Give this team the practice point." : "Check which Echo said the word.")
-            .accessibilityIdentifier("practice-team-\(team.index + 1)")
+            .accessibilityLabel("\(echo.name), \(team.name) Echo")
+            .accessibilityHint(highlighted ? "Give this Echo’s team the practice point." : "Check which Echo said the word.")
+            .accessibilityIdentifier("practice-echo-\(team.index + 1)")
             if highlighted { pointer }
         }
     }
@@ -435,8 +437,8 @@ struct PracticeTutorialView: View {
             .accessibilityHidden(true)
     }
 
-    private func perform(expected: PracticeTutorialModel.Step, teamIndex: Int? = nil) {
-        if model.advance(expected: expected, teamIndex: teamIndex) {
+    private func perform(expected: PracticeTutorialModel.Step, echo: Player? = nil) {
+        if model.advance(expected: expected, echo: echo) {
             dismiss()
         }
     }

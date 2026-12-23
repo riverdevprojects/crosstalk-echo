@@ -61,6 +61,7 @@ final class ListingCaptureTests: XCTestCase {
     /// safe areas), waits for it to settle, then hands off to the script.
     private func show<V: View>(
         _ name: String, app: AppModel, themes: ThemeStore, templates: PartyTemplateStore,
+        stats: StatsStore,
         @ViewBuilder _ view: () -> V
     ) throws {
         let scene = try XCTUnwrap(
@@ -74,7 +75,8 @@ final class ListingCaptureTests: XCTestCase {
             rootView: view()
                 .environmentObject(app)
                 .environmentObject(themes)
-                .environmentObject(templates))
+                .environmentObject(templates)
+                .environmentObject(stats))
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(Self.settleTime))
@@ -94,14 +96,16 @@ final class ListingCaptureTests: XCTestCase {
     }
 
     func testPresentListingScreens() throws {
-        let app = AppModel()
+        // Isolated stats: this fixture never reads or writes the real ones.
+        let stats = StatsStore(defaults: isolatedDefaults())
+        let app = AppModel(stats: stats)
         app.draftPlayers = ["Alex", "Bea", "Cam", "Dana", "Eli", "Fern"].map { Player(name: $0) }
         let themes = ThemeStore(defaults: isolatedDefaults())
         let templates = PartyTemplateStore(defaults: isolatedDefaults())
         templates.save(name: "Friday crew", playerNames: ["Alex", "Bea", "Cam", "Dana", "Eli", "Fern"])
 
         func present<V: View>(_ name: String, @ViewBuilder _ view: () -> V) throws {
-            try show(name, app: app, themes: themes, templates: templates, view)
+            try show(name, app: app, themes: themes, templates: templates, stats: stats, view)
         }
 
         // Top-level screens through the app's own router (RootView / AppModel.screen).
@@ -128,8 +132,17 @@ final class ListingCaptureTests: XCTestCase {
         s.nextHint()
         try present("07-hint") { GameView(session: s) }
         s.exitRound()
+        // Screen names stay as they are: tools/listing-capture.sh lists them.
+        // "08-who-said-it" is now the named "Which Echo got it?" picker.
         try present("08-who-said-it") { GameView(session: s) }
-        s.recordWinner(0)
+        s.recordWinner(s.round.echoes[0])
         try present("09-results") { GameView(session: s) }
+
+        app.screen = .settings
+        try present("10-settings") { RootView() }
+        stats.record(CompletedRound(echoName: "Bea", clueGiverNames: ["Alex", "Cam", "Alex"]))
+        stats.record(CompletedRound(echoName: "Cam", clueGiverNames: ["Eli"]))
+        app.screen = .stats
+        try present("11-stats") { RootView() }
     }
 }

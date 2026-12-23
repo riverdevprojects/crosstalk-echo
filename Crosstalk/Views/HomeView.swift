@@ -19,12 +19,20 @@ struct HomeView: View {
 
             Button("Start Game") { app.screen = .setup }
                 .buttonStyle(.primaryBox)
+                .accessibilityIdentifier("home-start")
             Button("Change Theme") { app.screen = .themes }
                 .buttonStyle(.secondaryBox)
+                .accessibilityIdentifier("home-theme")
 
-            Button("How to play") { showingPractice = true }
-                .buttonStyle(.textLink)
-                .padding(.bottom, Style.gap)
+            HStack(spacing: Style.screenMargin) {
+                Button("How to play") { showingPractice = true }
+                    .buttonStyle(.textLink)
+                    .accessibilityIdentifier("home-how-to-play")
+                Button("Settings") { app.screen = .settings }
+                    .buttonStyle(.textLink)
+                    .accessibilityIdentifier("home-settings")
+            }
+            .padding(.bottom, Style.gap)
         }
         .screen()
         .fullScreenCover(isPresented: $showingPractice) {
@@ -47,6 +55,9 @@ enum AfterHours {
 
 struct AfterHoursHeader: View {
     let actionTitle: String
+    /// Draws a small back arrow before the action's title.
+    var showsBackArrow = false
+    var actionIdentifier = ""
     let action: () -> Void
 
     var body: some View {
@@ -57,7 +68,14 @@ struct AfterHoursHeader: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             Button(action: action) {
-                Text(actionTitle)
+                HStack(spacing: Style.hairGap) {
+                    if showsBackArrow {
+                        Image(systemName: "chevron.backward")
+                            .font(Style.backIcon)
+                            .accessibilityHidden(true)
+                    }
+                    Text(actionTitle)
+                }
                     .font(.subheadline)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
@@ -66,6 +84,8 @@ struct AfterHoursHeader: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(actionTitle)
+            .accessibilityIdentifier(actionIdentifier)
             .layoutPriority(1)
         }
         .foregroundStyle(AfterHours.text)
@@ -113,8 +133,8 @@ struct RulesView: View {
     private let rules = [
         Rule("Check your card.", "The app splits \(GameRules.minPlayers)+ players into two teams. Both get the same word. One random player on each team is the Echo and doesn’t see it. Hide your card and pass the phone."),
         Rule("Take turns giving clues.", "Team 1 starts. Teams alternate, and everyone except the Echos takes turns giving one spoken clue. Don’t get too close to the word. The table decides."),
-        Rule("Let the Echos guess.", "The Echo on the team that didn’t give the clue goes first, then the other Echo. Before Showdown, each gets \(GameRules.guessesPerEcho) guesses per hint."),
-        Rule("Keep going or score it.", "Tap Next hint if neither Echo gets it. The first Echo to say the word wins. Tap Echo got it and choose their team.")
+        Rule("Let the Echos guess.", "The Echo on the team that didn’t give the clue goes first, then the other Echo. Each gets \(GameRules.guessesPerEcho) guesses per hint."),
+        Rule("Keep going or score it.", "Tap Next hint if neither Echo gets it. There is no hint limit. The first Echo to say the word wins. Tap Echo got it and choose which Echo said it.")
     ]
 
     var body: some View {
@@ -147,14 +167,6 @@ struct RulesView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
                     }
-                    Rectangle()
-                        .fill(AfterHours.line)
-                        .frame(height: 1)
-                        .accessibilityHidden(true)
-                    (Text("Showdown: ").bold().foregroundColor(AfterHours.warm)
-                        + Text("After \(GameRules.hintsBeforeShowdown) hints, both Echos keep guessing until one runs out of guesses."))
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Style.padding)
