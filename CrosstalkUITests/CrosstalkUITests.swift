@@ -121,8 +121,9 @@ final class CrosstalkUITests: XCTestCase {
         let app = launch(suite: "setup", reset: true)
         let field = openSetup(app)
 
-        // Tap the padding of the box, not the text line: the whole box is the field.
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.5)).tap()
+        // The accessibility frame is the whole box. Tap inside its padding,
+        // away from the placeholder, rather than above the box.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.15)).tap()
         requireKeyboard(app)
 
         // While typing, the bottom slot is Add and there is no inline Add.
@@ -207,8 +208,21 @@ final class CrosstalkUITests: XCTestCase {
         requireExists(back, "Back")
         XCTAssertEqual(back.label, "Back")
         back.tap()
-        requireExists(app.buttons["Keep playing"], "The End game question")
-        app.buttons["Keep playing"].tap()
+        let prompt = app.staticTexts["End this game?"]
+        let end = app.buttons["End game"]
+        requireExists(prompt, "The End game question")
+        requireExists(end, "The destructive confirmation button")
+        let keepPlaying = app.buttons["Keep playing"]
+        if keepPlaying.exists {
+            keepPlaying.tap()
+        } else {
+            // Newer iOS can present the confirmation as a popover without
+            // an explicit cancel button. Tap outside its bounds to dismiss.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.2)).tap()
+        }
+        let dismissed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: end)
+        XCTAssertEqual(XCTWaiter().wait(for: [dismissed], timeout: 6), .completed)
         requireExists(app.staticTexts["Tap your name to see your card."], "Still in the game")
     }
 
