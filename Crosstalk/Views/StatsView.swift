@@ -48,6 +48,7 @@ struct SettingsView: View {
 struct StatsView: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var stats: StatsStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let book = stats.book
@@ -126,21 +127,54 @@ struct StatsView: View {
     }
 
     private func row(rank: Int, name: String, detail: String) -> some View {
-        HStack(spacing: Style.gap) {
-            Text("\(rank)")
-                .font(Style.caption)
-                .foregroundStyle(Style.muted)
-                .monospacedDigit()
-            Text(name)
-                .font(Style.headline)
-                .lineLimit(2)
-            Spacer(minLength: Style.gap)
-            Text(detail)
-                .font(Style.body)
-                .monospacedDigit()
-                .multilineTextAlignment(.trailing)
+        let rankText = Text("\(rank)")
+            .font(Style.caption)
+            .foregroundStyle(Style.muted)
+            .monospacedDigit()
+
+        return Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                stackedRow(rankText: rankText, name: name, detail: detail)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    // Inline: only chosen when the ideal name, detail and rank fit.
+                    HStack(spacing: Style.gap) {
+                        rankText
+                            .fixedSize(horizontal: true, vertical: false)
+                        Text(name)
+                            .font(Style.headline)
+                            .fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: Style.gap)
+                        Text(detail)
+                            .font(Style.body)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    stackedRow(rankText: rankText, name: name, detail: detail)
+                }
+            }
         }
         .box()
         .accessibilityElement(children: .combine)
+    }
+
+    /// Name can wrap fully; the detail sits on its own line under the name.
+    private func stackedRow(rankText: some View, name: String, detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Style.gap) {
+            rankText
+            VStack(alignment: .leading, spacing: Style.hairGap) {
+                Text(name)
+                    .font(Style.headline)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(detail)
+                    .font(Style.body)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
     }
 }
