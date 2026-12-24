@@ -57,6 +57,7 @@ final class ScreenSnapshotTests: XCTestCase {
         draftNames: [String] = ["Alex", "Bea", "Cam"],
         statsStore: StatsStore? = nil,
         screen: AppModel.Screen = .home,
+        scrollToBottom: Bool = false,
         @ViewBuilder _ view: () -> V
     ) throws {
         // Every fixture gets its own isolated stats: nothing here can touch
@@ -78,7 +79,7 @@ final class ScreenSnapshotTests: XCTestCase {
                 .environmentObject(stats)
                 .environment(\.staticPointers, true)
                 .environment(\.dynamicTypeSize, textSize)
-            let image = try snapshot(content, size: size, dark: dark)
+            let image = try snapshot(content, size: size, dark: dark, scrollToBottom: scrollToBottom)
             let data = try XCTUnwrap(image.pngData())
             let suffix = (dark ? "-dark" : "") + (textSize == .large ? "" : "-\(textSize)")
             try data.write(to: outputDir.appendingPathComponent("\(name)-\(device)\(suffix).png"))
@@ -88,7 +89,7 @@ final class ScreenSnapshotTests: XCTestCase {
     /// Hosts the view in a real window and draws the window's hierarchy, so
     /// ScrollView, TextField and other UIKit-backed views render as they do
     /// in the app (ImageRenderer leaves those blank).
-    private func snapshot<V: View>(_ view: V, size: CGSize, dark: Bool) throws -> UIImage {
+    private func snapshot<V: View>(_ view: V, size: CGSize, dark: Bool, scrollToBottom: Bool) throws -> UIImage {
         let scene = try XCTUnwrap(
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
             "No window scene in the test host"
@@ -107,12 +108,34 @@ final class ScreenSnapshotTests: XCTestCase {
         // (the card turning over, the winning score ticking up).
         RunLoop.main.run(until: Date().addingTimeInterval(Self.settleTime))
 
+        if scrollToBottom {
+            let scroll = try XCTUnwrap(verticalOverflow(in: host.view), "Expected usable vertical scrolling at \(size)")
+            let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+            let top = -scroll.adjustedContentInset.top
+            XCTAssertGreaterThan(bottom - top, 24, "The fixture has real content below the fold")
+            scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: bottom), animated: false)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+            XCTAssertEqual(scroll.contentOffset.y, bottom, accuracy: 2, "The bottom stays reachable")
+        }
+
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         format.opaque = true
         return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
+    }
+
+    private func verticalOverflow(in view: UIView) -> UIScrollView? {
+        if let scroll = view as? UIScrollView,
+           scroll.isScrollEnabled, scroll.bounds.height > 80,
+           scroll.contentSize.height + scroll.adjustedContentInset.top + scroll.adjustedContentInset.bottom > scroll.bounds.height + 24 {
+            return scroll
+        }
+        for child in view.subviews {
+            if let scroll = verticalOverflow(in: child) { return scroll }
+        }
+        return nil
     }
 
     func testRenderScreens() throws {
@@ -264,6 +287,7 @@ final class ScreenSnapshotTests: XCTestCase {
         try render("a11y-10-which-echo-got-it", textSize: big, phoneSizes: [zoomed]) { GameView(session: s) }
         s.recordWinner(s.round.echoes[1])
         try render("a11y-11-results", textSize: big, phoneSizes: [zoomed]) { GameView(session: s) }
+        try render("a11y-11b-results-bottom", textSize: big, phoneSizes: [zoomed], scrollToBottom: true) { GameView(session: s) }
 
         // Past the cap. Compare with a11y-08, a11y-05 and a11y-01 (iPhone8Zoomed).
         try render("a11y-12-card-word-past-cap", textSize: huge, phoneSizes: [zoomed]) { wordCard }
@@ -273,6 +297,7 @@ final class ScreenSnapshotTests: XCTestCase {
 
         // Not capped: these scroll at the largest accessibility size.
         try render("a11y-15-rules", textSize: huge, phoneSizes: phones) { RulesView() }
+        try render("a11y-15b-rules-bottom", textSize: huge, phoneSizes: [zoomed], scrollToBottom: true) { RulesView() }
         let model = PracticeTutorialModel()
         func practice(_ name: String) throws {
             try render("a11y-16-practice-\(name)", textSize: huge, phoneSizes: [sizes[0], zoomed]) {
@@ -280,6 +305,9 @@ final class ScreenSnapshotTests: XCTestCase {
             }
         }
         try practice("1-intro")
+        try render("a11y-16b-practice-bottom", textSize: huge, phoneSizes: [zoomed], scrollToBottom: true) {
+            PracticeTutorialView(model: model, staticPointer: true)
+        }
         model.advance(expected: .intro)
         for index in 0..<model.samples.count {
             model.advance(expected: .reveal(index))

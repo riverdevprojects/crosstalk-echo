@@ -574,6 +574,15 @@ struct ResultsView: View {
     private var winner: Int? { session.round.echoTeamIndex(of: echo) }
 
     var body: some View {
+        GeometryReader { viewport in
+            ScrollView {
+                resultsContent.frame(minHeight: viewport.size.height)
+            }
+        }
+        .onAppear(perform: addPoint)
+    }
+
+    private var resultsContent: some View {
         VStack(spacing: Style.gap) {
             Spacer()
 
@@ -609,7 +618,7 @@ struct ResultsView: View {
                             .font(Style.caption)
                             .foregroundStyle(Style.muted)
                             .multilineTextAlignment(.center)
-                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxHeight: .infinity, alignment: .top)
                     .box()
@@ -629,7 +638,6 @@ struct ResultsView: View {
                 .accessibilityIdentifier("results-home")
                 .padding(.bottom, Style.gap)
         }
-        .onAppear(perform: addPoint)
     }
 
     private func score(for index: Int) -> some View {
