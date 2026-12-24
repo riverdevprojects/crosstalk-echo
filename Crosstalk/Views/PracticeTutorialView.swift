@@ -188,14 +188,25 @@ struct PracticeTutorialView: View {
     private var header: some View {
         HStack(spacing: 12) {
             Button { dismiss() } label: {
-                Text("Close")
-                    .font(.subheadline.bold())
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .frame(minHeight: Style.minTouchTarget)
-                    .overlay(Capsule().strokeBorder(AfterHours.line))
-                    .contentShape(Capsule())
+                Group {
+                    if textSize.isAccessibilitySize {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 19, weight: .semibold))
+                            .frame(width: Style.minTouchTarget, height: Style.minTouchTarget)
+                    } else {
+                        Text("Close")
+                            .font(.subheadline.bold())
+                            .lineLimit(1)
+                            .fixedSize()
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .frame(minHeight: Style.minTouchTarget)
+                    }
+                }
+                .overlay(Capsule().strokeBorder(AfterHours.line))
+                .contentShape(Capsule())
             }
+            .accessibilityLabel("Close")
             .accessibilityHint("Leave practice and return home.")
             .accessibilityIdentifier("practice-close")
             Spacer(minLength: 0)
@@ -203,6 +214,8 @@ struct PracticeTutorialView: View {
                 Text("Rules")
                     .underline()
                     .font(.subheadline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(AfterHours.cool)
                     .frame(minWidth: Style.minTouchTarget, minHeight: Style.minTouchTarget)
                     .contentShape(Rectangle())

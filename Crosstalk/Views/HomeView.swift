@@ -57,6 +57,7 @@ enum AfterHours {
 }
 
 struct AfterHoursHeader: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let actionTitle: String
     /// Draws a small back arrow before the action's title.
     var showsBackArrow = false
@@ -67,24 +68,35 @@ struct AfterHoursHeader: View {
         HStack(spacing: Style.gap) {
             Text("Crosstalk")
                 .font(Style.font(24, weight: .bold, relativeTo: .title2))
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("after-hours-title")
             Spacer(minLength: 0)
             Button(action: action) {
-                HStack(spacing: Style.hairGap) {
-                    if showsBackArrow {
-                        Image(systemName: "chevron.backward")
-                            .font(Style.backIcon)
-                            .accessibilityHidden(true)
+                if textSize.isAccessibilitySize {
+                    Image(systemName: showsBackArrow ? "chevron.backward" : "xmark")
+                        .font(.system(size: 19, weight: .semibold))
+                        .frame(width: Style.minTouchTarget, height: Style.minTouchTarget)
+                        .overlay(Capsule().strokeBorder(AfterHours.line))
+                        .contentShape(Capsule())
+                } else {
+                    HStack(spacing: Style.hairGap) {
+                        if showsBackArrow {
+                            Image(systemName: "chevron.backward")
+                                .font(Style.backIcon)
+                                .accessibilityHidden(true)
+                        }
+                        Text(actionTitle).lineLimit(1)
                     }
-                    Text(actionTitle)
-                }
                     .font(.subheadline)
+                    .fixedSize()
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .frame(minWidth: Style.minTouchTarget, minHeight: Style.minTouchTarget)
                     .overlay(Capsule().strokeBorder(AfterHours.line))
                     .contentShape(Capsule())
+                }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(actionTitle)

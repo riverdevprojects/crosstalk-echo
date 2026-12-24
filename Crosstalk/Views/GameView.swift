@@ -589,10 +589,12 @@ struct ResultsView: View {
                     .font(Style.headline)
                     .foregroundStyle(winner.map(Style.team) ?? Style.ink)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
             // Reads "The word was, <Word>, <Echo> got it".
             .accessibilityIdentifier("results-summary")
+            .layoutPriority(1)
 
             Spacer()
 

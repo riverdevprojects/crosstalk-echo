@@ -77,11 +77,21 @@ final class LargeTextUITests: CrosstalkUITestCase {
         // Practice scrolls at this size; its header and the rules' buttons stay put.
         let start = element(app, "practice-primary", label: "Start practice")
         tap(app.buttons["home-how-to-play"], until: start, "How to play")
-        requireHittable([app.buttons["practice-close"], app.buttons["practice-rules"]], "How to play")
+        let practiceClose = app.buttons["practice-close"]
+        requireHittable([practiceClose, app.buttons["practice-rules"]], "How to play")
+        XCTAssertEqual(practiceClose.label, "Close")
+        XCTAssertLessThanOrEqual(practiceClose.frame.height, 54, "Practice Close should not wrap into two lines")
         attachScreenshot(app, "large-text-10-practice")
         let rulesDone = app.buttons["rules-done"]
         tap(app.buttons["practice-rules"], until: rulesDone, "Rules")
-        requireHittable([rulesDone, app.buttons["rules-close"]], "Rules")
+        let rulesClose = app.buttons["rules-close"]
+        requireHittable([rulesDone, rulesClose], "Rules")
+        XCTAssertEqual(rulesClose.label, "Close")
+        XCTAssertLessThanOrEqual(rulesClose.frame.height, 54, "Rules Close should stay compact")
+        let rulesTitle = app.staticTexts["after-hours-title"]
+        requireExists(rulesTitle, "Crosstalk title in the Rules header")
+        XCTAssertEqual(rulesTitle.label, "Crosstalk")
+        XCTAssertLessThanOrEqual(rulesTitle.frame.height, 110, "The title must not wrap into several lines")
         attachScreenshot(app, "large-text-11-rules")
         tap(untilGone: rulesDone, "Got it")
         let firstPlayer = app.buttons.matching(identifier: "practice-primary")
