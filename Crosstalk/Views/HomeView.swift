@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var themes: ThemeStore
+    @Environment(\.staticPointers) private var staticPointers
     @State private var showingPractice = false
 
     var body: some View {
@@ -36,7 +37,9 @@ struct HomeView: View {
         }
         .screen()
         .fullScreenCover(isPresented: $showingPractice) {
-            PracticeTutorialView()
+            // UI-test launches keep the pointing hand still, like Setup's arrow,
+            // so the app can go idle. Normal launches are unaffected.
+            PracticeTutorialView(staticPointer: staticPointers)
         }
     }
 }
@@ -139,7 +142,7 @@ struct RulesView: View {
 
     var body: some View {
         VStack(spacing: Style.gap) {
-            AfterHoursHeader(actionTitle: "Close") { dismiss() }
+            AfterHoursHeader(actionTitle: "Close", actionIdentifier: "rules-close") { dismiss() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -185,9 +188,12 @@ struct RulesView: View {
                 .buttonStyle(AfterHoursButton())
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, Style.gap)
+                .accessibilityIdentifier("rules-done")
         }
         .padding(.horizontal, Style.screenMargin)
         .foregroundStyle(AfterHours.text)
         .background(AfterHours.ink.ignoresSafeArea())
+        // Shown in its own sheet, so it applies the text-size cap itself.
+        .cappedTextSize()
     }
 }

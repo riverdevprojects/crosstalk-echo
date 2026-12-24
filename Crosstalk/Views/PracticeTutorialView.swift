@@ -173,6 +173,9 @@ struct PracticeTutorialView: View {
         .padding(.horizontal, Style.screenMargin)
         .foregroundStyle(AfterHours.text)
         .background(AfterHours.ink.ignoresSafeArea())
+        // Shown in its own full-screen cover, so it applies the text-size cap
+        // itself. (`textSize` above still reads the size it was given.)
+        .cappedTextSize()
         .sheet(isPresented: $showingRules) { RulesView() }
         .onChange(of: model.feedback) { message in
             if let message { VoiceOver.announce(message) }
@@ -197,6 +200,7 @@ struct PracticeTutorialView: View {
                     .contentShape(Capsule())
             }
             .accessibilityHint("Leave practice and return home.")
+            .accessibilityIdentifier("practice-close")
             Spacer(minLength: 0)
             Button { showingRules = true } label: {
                 Text("Rules")
@@ -206,6 +210,7 @@ struct PracticeTutorialView: View {
                     .frame(minWidth: Style.minTouchTarget, minHeight: Style.minTouchTarget)
                     .contentShape(Rectangle())
             }
+            .accessibilityIdentifier("practice-rules")
         }
         .buttonStyle(.plain)
         .padding(.vertical, Style.tightGap)
@@ -217,11 +222,13 @@ struct PracticeTutorialView: View {
                 instructions
                     .accessibilityElement(children: .combine)
                     .accessibilityFocused($instructionsFocused)
+                    .accessibilityIdentifier("practice-instructions")
                 if let feedback = model.feedback {
                     Text(feedback)
                         .font(.subheadline.bold())
                         .foregroundStyle(AfterHours.warm)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("practice-feedback")
                 }
                 if includeActions { actions }
             }
@@ -431,7 +438,8 @@ struct PracticeTutorialView: View {
     }
 
     private var pointer: some View {
-        PracticePointer(animated: !reduceMotion && !staticPointer && !showingRules)
+        PracticePointer(animated: PracticePointer.animates(
+            reduceMotion: reduceMotion, staticPointer: staticPointer, rulesShowing: showingRules))
             .frame(height: 32)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -444,8 +452,15 @@ struct PracticeTutorialView: View {
     }
 }
 
-private struct PracticePointer: View {
+struct PracticePointer: View {
     let animated: Bool
+
+    /// The hand bobs only when nothing asks for stillness: Reduce Motion, a
+    /// UI-test launch (a never-ending animation keeps the app from going idle),
+    /// or the rules sheet covering it.
+    static func animates(reduceMotion: Bool, staticPointer: Bool, rulesShowing: Bool) -> Bool {
+        !reduceMotion && !staticPointer && !rulesShowing
+    }
 
     var body: some View {
         Group {

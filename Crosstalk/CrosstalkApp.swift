@@ -68,7 +68,11 @@ final class AppModel: ObservableObject {
         self.seed = seed
     }
 
+    /// Starts a game from the setup screen. Anywhere else it does nothing, so a
+    /// second tap (or a saved party tapped while the first game is starting)
+    /// can never replace a game that is already running.
     func startGame(names: [String], theme: WordTheme) {
+        guard screen == .setup else { return }
         let players = GameEngine.cleanNames(names).map { Player(name: $0) }
         guard GameEngine.canStart(playerCount: players.count) else { return }
         let rng: any RandomNumberGenerator
@@ -160,6 +164,6 @@ struct RootView: View {
         // Text still scales with the user's setting, up to the largest
         // standard size. The accessibility sizes beyond that would push the
         // Next hint / Echo got it buttons off the fixed-height game screens.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .cappedTextSize()
     }
 }

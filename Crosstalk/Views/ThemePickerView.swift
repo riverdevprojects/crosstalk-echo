@@ -12,12 +12,16 @@ struct ThemePickerView: View {
             ScrollView {
                 VStack(spacing: Style.gap) {
                     ForEach(themes.themes) { theme in
+                        let isSelected = theme.id == themes.selectedID
                         Button {
                             themes.selectedID = theme.id
                         } label: {
-                            ThemeRow(theme: theme, isSelected: theme.id == themes.selectedID)
+                            ThemeRow(theme: theme, isSelected: isSelected)
                         }
                         .buttonStyle(.row)
+                        // The selected state belongs on the control VoiceOver
+                        // lands on, the button, not only on its label.
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                         .accessibilityIdentifier("theme-\(theme.id)")
                     }
                 }
@@ -46,14 +50,13 @@ private struct ThemeRow: View {
             if isSelected {
                 Image(systemName: "checkmark")
                     .font(Style.icon)
-                    .accessibilityHidden(true) // the row already carries the selected trait
+                    .accessibilityHidden(true) // the button carries the selected trait
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .box(filled: isSelected)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

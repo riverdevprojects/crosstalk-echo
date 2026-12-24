@@ -18,13 +18,14 @@ struct GameView: View {
         }
 
         VStack(spacing: 0) {
-            // Back asks before it leaves, so one tap never discards a round.
+            // Back goes back one step, and asks first whenever that step would
+            // leave the game, so one tap never discards a round.
             if session.phase == .hinting {
                 AfterHoursHeader(actionTitle: "Back", showsBackArrow: true, actionIdentifier: "game-back") {
-                    confirmingQuit = true
+                    back()
                 }
             } else if !isResults {
-                TopBar(leading: ("Back", { confirmingQuit = true }), leadingArrow: true, leadingIdentifier: "game-back")
+                TopBar(leading: ("Back", { back() }), leadingArrow: true, leadingIdentifier: "game-back")
             }
 
             // Overlap the old and new phase while they slide, instead of
@@ -79,6 +80,35 @@ struct GameView: View {
     private var isResults: Bool {
         if case .results = session.phase { return true }
         return false
+    }
+
+    /// What the in-game Back does.
+    enum BackAction: Equatable {
+        /// Leaving would discard the round, so "End this game?" asks first.
+        case confirmLeavingGame
+        /// Same as Back to hints: the same clue and hinter, nothing recorded.
+        case backToHints
+        /// Results has no Back; it offers Play again and Home.
+        case none
+    }
+
+    /// Back is one step back. From "Which Echo got it?" that step is the hint it
+    /// came from, so the top Back and Back to hints agree and nothing needs
+    /// confirming. From a card list or the hints, one step back leaves the game.
+    static func backAction(for phase: GameSession.Phase) -> BackAction {
+        switch phase {
+        case .reveal, .hinting: return .confirmLeavingGame
+        case .pickWinner: return .backToHints
+        case .results: return .none
+        }
+    }
+
+    private func back() {
+        switch Self.backAction(for: session.phase) {
+        case .confirmLeavingGame: confirmingQuit = true
+        case .backToHints: session.resumeHinting()
+        case .none: break
+        }
     }
 }
 
@@ -221,9 +251,15 @@ struct CardView: View {
                 .multilineTextAlignment(.center)
             Button("Hide", action: onHide)
                 .buttonStyle(.primaryBox)
+                // A name can't be reopened after Hide, so Hide only takes taps
+                // once the card has started turning over. A quick extra tap on
+                // the name (or on Hide) can't close the card unseen.
+                .allowsHitTesting(faceUp)
                 .padding(.bottom, Style.gap)
         }
         .screen()
+        // Shown in its own full-screen cover, so it applies the text-size cap itself.
+        .cappedTextSize()
         .interactiveDismissDisabled()
         .onAppear {
             DispatchQueue.main.asyncAfter(deadline: .now() + Style.flipDelay) {
@@ -424,6 +460,7 @@ struct HintView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("hint-rules")
                 }
                 .frame(minHeight: proxy.size.height)
             }
@@ -574,6 +611,7 @@ struct ResultsView: View {
                     .frame(maxHeight: .infinity, alignment: .top)
                     .box()
                     .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("results-score-\(team.index)")
                 }
             }
             .fixedSize(horizontal: false, vertical: true)

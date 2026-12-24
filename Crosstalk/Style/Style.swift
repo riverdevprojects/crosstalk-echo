@@ -33,6 +33,11 @@ enum Style {
     /// Small label above the word on a card ("Your word is").
     static let cardLabel = font(17, weight: .semibold, relativeTo: .subheadline)
 
+    /// Text scales with the user's setting up to this size, the largest standard
+    /// one. The accessibility sizes beyond it would push the buttons off the
+    /// fixed-height screens (hints, card, picker, results). See `cappedTextSize()`.
+    static let largestTextSize = DynamicTypeSize.xxxLarge
+
     // MARK: Color
     //
     // Each color has a light and a dark value. Every pair below has at least
@@ -275,6 +280,12 @@ extension View {
 
     /// A player's card, edged in `accent`.
     func cardBox(accent: Color) -> some View { modifier(CardBoxModifier(accent: accent)) }
+
+    /// Keeps text at or below `Style.largestTextSize`. The root view applies it,
+    /// and so does every screen shown in its own sheet or full-screen cover
+    /// (card, practice, rules): those are hosted separately and are not
+    /// guaranteed to inherit the root's cap. Applying it twice changes nothing.
+    func cappedTextSize() -> some View { dynamicTypeSize(...Style.largestTextSize) }
 
     /// Standard screen chrome: margins, background, Baskerville body text.
     func screen() -> some View {

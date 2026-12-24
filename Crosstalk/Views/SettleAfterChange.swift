@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Ignores taps while the screen changes.
 ///
-/// Buttons on consecutive screens line up: Echo got it sits where "No one"
-/// appears, a winner button where "Play again" appears, Start Game over the
-/// name list.
+/// Buttons on consecutive screens line up: Echo got it sits where "Back to
+/// hints" appears, a winner button where "Play again" appears, Play again over
+/// the next card list, Start Game over the name list.
 /// Without this, the second tap of a quick double tap lands on the next
 /// screen and makes a choice nobody meant. The pause lasts exactly as long
 /// as the push animation, so it ends when the new screen comes to rest.

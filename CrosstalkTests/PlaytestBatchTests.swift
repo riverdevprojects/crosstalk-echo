@@ -362,6 +362,7 @@ final class PlaytestBatchTests: XCTestCase {
         let defaults = isolatedDefaults()
         let stats = StatsStore(defaults: defaults)
         let app = AppModel(stats: stats, seed: 5)
+        app.screen = .setup // games start from the setup screen only
         app.startGame(names: fourNames, theme: theme)
         let first = try! XCTUnwrap(app.session)
         revealAll(first)
@@ -372,6 +373,7 @@ final class PlaytestBatchTests: XCTestCase {
         XCTAssertTrue(stats.book.isEmpty)
         XCTAssertNil(defaults.data(forKey: StatsStore.key))
 
+        app.screen = .setup
         app.startGame(names: fourNames, theme: theme)
         let second = try! XCTUnwrap(app.session)
         revealAll(second)
@@ -397,6 +399,8 @@ final class PlaytestBatchTests: XCTestCase {
     func testSeededLaunchGivesTheSameFirstGame() {
         let a = AppModel(stats: StatsStore(defaults: isolatedDefaults()), seed: 9)
         let b = AppModel(stats: StatsStore(defaults: isolatedDefaults()), seed: 9)
+        a.screen = .setup
+        b.screen = .setup
         a.startGame(names: fourNames, theme: theme)
         b.startGame(names: fourNames, theme: theme)
         XCTAssertEqual(a.session?.teams.map { $0.players.map(\.name) }, b.session?.teams.map { $0.players.map(\.name) })

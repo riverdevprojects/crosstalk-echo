@@ -24,11 +24,11 @@ A party game on one iPhone.
    - Save party saves the names you entered. When it works, the entered names are cleared (saved parties and Stats are untouched), the keyboard closes and a small arrow points down at the new saved party. With Reduce Motion the arrow stays still.
    - Tapping a saved party loads its names and starts the next game with the current theme, no second Start Game tap. A saved party that doesn't fit 4 to 20 players (after the usual trimming and duplicate removal) is only loaded, with a note. Press and hold a party for Load names only and Delete party.
 3. App sorts everyone into two teams. Team 1 goes first.
-4. Team 1 passes the phone around. Each player taps their name to reveal their card. Everyone sees "Your word is Apple" - except the Echo, whose card says "You are the Echo" (plus the theme, unless theme is None).
+4. Team 1 passes the phone around. Each player taps their name to reveal their card. Everyone sees "Your word is Apple" - except the Echo, whose card says "You are the Echo" (plus the theme, unless theme is None). Hide only works once the card has turned over, so a stray tap can't close it before its owner has seen it.
 5. Once Team 1 is done, the screen auto-switches to Team 2. Same thing.
 6. Then a screen shows who gives the first hint. One person holds the phone and calls it out.
 7. After each verbal hint, the phone holder taps Next hint (moves to the next hinter, on the other team) or Echo got it. Back (with a small arrow, top of the screen) asks "End this game?" first, so one tap never discards a round.
-8. Echo got it opens "Which Echo got it?" with the two Echos' names as the choices (team colors only orient). Back to hints returns to the exact clue and hinter with nothing recorded. Choosing an Echo is final: that Echo's team scores a point and the result is saved to Stats immediately. There is no "No one" choice.
+8. Echo got it opens "Which Echo got it?" with the two Echos' names as the choices (team colors only orient). Back to hints, or the Back arrow at the top (one step back), returns to the exact clue and hinter with nothing recorded and nothing to confirm. Choosing an Echo is final: that Echo's team scores a point and the result is saved to Stats immediately. There is no "No one" choice.
 
 ## Themes
 
@@ -85,7 +85,7 @@ Crosstalk/
   Views/                    One file per screen
   Resources/Themes/         Word lists (Theme-*.json)
 CrosstalkTests/             Unit tests for the model, plus screenshot fixtures
-CrosstalkUITests/           Native UI tests (real keyboard, relaunch)
+CrosstalkUITests/           Native UI tests (real keyboard, relaunch, full rounds, largest text)
 ```
 
 The project uses folder-synchronized groups, so a new `.swift` file inside `Crosstalk/`, `CrosstalkTests/` or `CrosstalkUITests/` joins its target without editing the project file.
@@ -130,6 +130,6 @@ Every theme aims for about 1,000 words but stops where it would need obscure wor
 xcodebuild test -project Crosstalk.xcodeproj -scheme Crosstalk -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-CI runs the same tests on every pull request. The scheme also runs `CrosstalkUITests`, which needs the simulator's software keyboard (I/O > Keyboard > Connect Hardware Keyboard off). Details and what to run by hand: [docs/playtest-verification.md](docs/playtest-verification.md).
+CI runs the same tests on every pull request. The scheme also runs `CrosstalkUITests` (tutorial, setup and navigation, full rounds, double taps, largest text). One of them checks the on-screen keyboard, so turn off I/O > Keyboard > Connect Hardware Keyboard in Simulator; CI turns it off before testing. The UI tests never sleep for a fixed time: they wait for what the screen shows. Details and what to run by hand: [docs/final-pass-verification.md](docs/final-pass-verification.md) and [docs/playtest-verification.md](docs/playtest-verification.md).
 
 Every store takes its `UserDefaults` from the caller. `StatsStore` has no default at all, so tests, screenshot fixtures and listing captures always pass an isolated suite and cannot touch real stats.

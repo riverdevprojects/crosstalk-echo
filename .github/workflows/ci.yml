@@ -2,72 +2,96 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'finish/crosstalk-audit']
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+
 jobs:
-  test:
-    name: Build and test (iOS Simulator)
-    runs-on: macos-15
-    timeout-minutes: 30
+  tests:
+    name: Unit tests and native iPhone interaction
+    runs-on: macos-15-intel
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-
-      - name: Show Xcode version
-        run: xcodebuild -version
-
-      - name: Pick an iPhone simulator
+        with:
+          persist-credentials: false
+      - name: Boot iPhone with software keyboard
         id: sim
+        shell: bash
         run: |
-          # Prefer the destinations the active Xcode says it can build for
-          # (the runner image carries several Xcodes). If that lists nothing,
-          # fall back to the newest available iPhone simulator runtime.
-          xcodebuild -project Crosstalk.xcodeproj -scheme Crosstalk -showdestinations > showdestinations.txt 2>&1 || true
-          grep "platform:iOS Simulator" showdestinations.txt | grep "name:iPhone" > destinations.txt || true
-          echo "--- xcodebuild -showdestinations (iPhone simulators)"; cat destinations.txt
-          UDID=$(while IFS= read -r line; do
-              os=$(printf '%s' "$line" | sed -nE 's/.*OS:([0-9.]+).*/\1/p')
-              id=$(printf '%s' "$line" | sed -nE 's/.*id:([A-Fa-f0-9-]{36}).*/\1/p')
-              if [ -n "$os" ] && [ -n "$id" ]; then echo "$os $id"; fi
-            done < destinations.txt | sort -V -r | head -1 | cut -d' ' -f2)
-          if [ -z "$UDID" ]; then
-            echo "--- no destinations from xcodebuild; its output was:"; tail -20 showdestinations.txt
-            UDID=$(xcrun simctl list devices available -j | /usr/bin/python3 -c '
+          set -euo pipefail
+          git log -1 --format='%H %s'
+          xcodebuild -version
+          UDID=$(xcrun simctl list devices available -j | /usr/bin/python3 -c '
           import json, re, sys
-          devices = json.load(sys.stdin)["devices"]
-          def version(runtime):
-              m = re.search(r"iOS-([\d-]+)$", runtime)
-              return tuple(int(p) for p in m.group(1).split("-")) if m else ()
-          for runtime in sorted(devices, key=version, reverse=True):
-              if "iOS" not in runtime:
-                  continue
-              for d in devices[runtime]:
-                  if d["name"].startswith("iPhone"):
-                      print(d["udid"]); sys.exit()
-          ')
-          fi
-          if [ -z "$UDID" ]; then echo "No iPhone simulator found"; exit 1; fi
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          echo "Using $UDID"
-
-      - name: Build and run tests
+          runtimes=json.load(sys.stdin)["devices"]
+          def version(k): return tuple(map(int, re.findall(r"\d+", k)))
+          for key in sorted(runtimes, key=version, reverse=True):
+              if ".iOS-" not in key: continue
+              names={d["name"]: d["udid"] for d in runtimes[key]}
+              for name in ("iPhone 17 Pro Max", "iPhone 16 Pro Max"):
+                  if name in names: print(names[name]); sys.exit(0)
+          sys.exit("No supported iPhone simulator")')
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          defaults write com.apple.iphonesimulator DevicePreferences -dict-add "$UDID" '<dict><key>ConnectHardwareKeyboard</key><false/></dict>'
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl spawn "$UDID" defaults write -g SimulatorKeyboardEnabled -bool true
+          printf 'udid=%s\n' "$UDID" >> "$GITHUB_OUTPUT"
+      - name: Run complete Xcode test scheme
         env:
-          # Passed into the test process as SNAPSHOT_DIR.
           TEST_RUNNER_SNAPSHOT_DIR: ${{ github.workspace }}/snapshots
+          UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          set -o pipefail
-          xcodebuild test \
-            -project Crosstalk.xcodeproj \
-            -scheme Crosstalk \
-            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee xcodebuild.log
-
-      - name: Upload screen snapshots
+          set -euo pipefail
+          xcodebuild test -project Crosstalk.xcodeproj -scheme Crosstalk \
+            -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO \
+            -resultBundlePath Crosstalk.xcresult CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log
+      - name: Attach test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screen-snapshots
-          path: snapshots/
+          name: test-and-review-snapshots
+          path: |
+            xcodebuild.log
+            Crosstalk.xcresult
+            snapshots/
+          if-no-files-found: ignore
+
+  archive:
+    name: Unsigned release archive and native captures
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check archive and privacy manifest
+        run: |
+          git log -1 --format='%H %s'
+          xcodebuild -version
+          bash tools/verify-release-archive.sh build/release-check
+      - name: Capture release screens
+        env:
+          SCREEN_TIMEOUT: '600'
+        run: |
+          bash tools/listing-capture.sh build/listing-captures || {
+            if [ -f build/listing-captures/xcodebuild.log ]; then tail -100 build/listing-captures/xcodebuild.log; fi
+            exit 1
+          }
+      - name: Attach archive logs and native PNGs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-archive-and-captures
+          path: |
+            build/release-check/archive.log
+            build/listing-captures/xcodebuild.log
+            build/listing-captures/shots/*.png
           if-no-files-found: ignore

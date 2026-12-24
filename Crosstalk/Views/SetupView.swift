@@ -91,6 +91,8 @@ struct SetupView: View {
                     }
                     .buttonStyle(.primaryBox)
                     .disabled(!canStart)
+                    // VoiceOver hears why it is dimmed, as the count above shows.
+                    .accessibilityHint(canStart ? "" : countText)
                     .accessibilityIdentifier("setup-start-button")
                 }
             }
@@ -119,13 +121,34 @@ struct SetupView: View {
         })
     }
 
-    private var countText: String {
-        let n = players.count
+    private var countText: String { Self.countText(playerCount: players.count) }
+
+    /// The line above the bottom button: how many more a game needs, or how
+    /// many are in.
+    static func countText(playerCount n: Int) -> String {
         if n < GameRules.minPlayers {
             let more = GameRules.minPlayers - n
             return "Add \(more) more to start."
         }
         return "\(n) players"
+    }
+
+    /// Spoken after Add. Focus stays on the bottom button while the new row
+    /// appears elsewhere, so VoiceOver would otherwise hear nothing.
+    static func addedAnnouncement(name: String, playerCount: Int) -> String {
+        "Added \(name). \(countText(playerCount: playerCount))"
+    }
+
+    /// Spoken after a name's remove button; that row (and its button) is gone.
+    static func removedAnnouncement(name: String, playerCount: Int) -> String {
+        "Removed \(name). \(countText(playerCount: playerCount))"
+    }
+
+    /// VoiceOver hint for a saved party: what one tap will really do.
+    static func partyHint(for template: PartyTemplate) -> String {
+        PartyLoad(template).startsImmediately
+            ? "Starts a game with these names."
+            : "Only loads these names. A game needs \(GameRules.minPlayers) to \(GameRules.maxPlayers) players."
     }
 
     private var addField: some View {
@@ -223,7 +246,7 @@ struct SetupView: View {
             }
         }
         .accessibilityValue(isPointedAt ? "Just saved" : "")
-        .accessibilityHint("Starts a game with these names.")
+        .accessibilityHint(Self.partyHint(for: template))
         .accessibilityIdentifier("saved-party-\(template.name)")
         // VoiceOver users reach these from the actions rotor.
         .accessibilityAction(named: "Load names only") { load(template) }
@@ -234,17 +257,20 @@ struct SetupView: View {
     /// the next one. Does nothing unless the name passes every check.
     private func add() {
         guard canAdd else { return }
-        app.draftPlayers.append(Player(name: trimmedNewName))
+        let name = trimmedNewName
+        app.draftPlayers.append(Player(name: name))
         newName = ""
         partyNotice = nil
         // At the player limit the field is disabled, so let go of focus and
         // show Start Game again.
         nameFieldFocused = !isFull
+        VoiceOver.announce(Self.addedAnnouncement(name: name, playerCount: players.count))
     }
 
     private func remove(_ player: Player) {
         app.draftPlayers.removeAll { $0.id == player.id }
         partyNotice = nil
+        VoiceOver.announce(Self.removedAnnouncement(name: player.name, playerCount: players.count))
     }
 
     /// Tapping a saved party: load its names and start with the current theme.
