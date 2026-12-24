@@ -254,11 +254,12 @@ struct CardView: View {
                 // A name can't be reopened after Hide, so Hide only takes taps
                 // once the card has started turning over. A quick extra tap on
                 // the name (or on Hide) can't close the card unseen.
-                .allowsHitTesting(faceUp)
+                .disabled(!faceUp)
                 .padding(.bottom, Style.gap)
         }
         .screen()
-        // Shown in its own full-screen cover, so it applies the text-size cap itself.
+        // Fixed height, and shown in its own full-screen cover, so it applies
+        // the text-size cap itself: Hide must stay on screen at any text size.
         .cappedTextSize()
         .interactiveDismissDisabled()
         .onAppear {

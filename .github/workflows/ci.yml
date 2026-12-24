@@ -53,6 +53,14 @@ jobs:
           xcodebuild test -project Crosstalk.xcodeproj -scheme Crosstalk \
             -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO \
             -resultBundlePath Crosstalk.xcresult CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log
+      - name: Export native test summary and screenshots
+        if: always()
+        run: |
+          set -euo pipefail
+          if [[ ! -d Crosstalk.xcresult ]]; then exit 0; fi
+          mkdir -p native-test-evidence/attachments
+          xcrun xcresulttool get test-results summary --path Crosstalk.xcresult > native-test-evidence/summary.json
+          xcrun xcresulttool export attachments --path Crosstalk.xcresult --output-path native-test-evidence/attachments
       - name: Attach test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -62,6 +70,7 @@ jobs:
             xcodebuild.log
             Crosstalk.xcresult
             snapshots/
+            native-test-evidence/
           if-no-files-found: ignore
 
   archive:

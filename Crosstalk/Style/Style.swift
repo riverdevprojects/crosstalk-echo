@@ -281,10 +281,12 @@ extension View {
     /// A player's card, edged in `accent`.
     func cardBox(accent: Color) -> some View { modifier(CardBoxModifier(accent: accent)) }
 
-    /// Keeps text at or below `Style.largestTextSize`. The root view applies it,
-    /// and so does every screen shown in its own sheet or full-screen cover
-    /// (card, practice, rules): those are hosted separately and are not
-    /// guaranteed to inherit the root's cap. Applying it twice changes nothing.
+    /// Keeps text at or below `Style.largestTextSize`. The root view applies it.
+    /// So does the player's card: it is fixed-height and shown in its own
+    /// full-screen cover, which is hosted separately and not guaranteed to
+    /// inherit the root's cap. (Practice and the rules scroll, and practice has
+    /// its own layout for accessibility sizes, so they are left as they are.)
+    /// Applying it twice changes nothing.
     func cappedTextSize() -> some View { dynamicTypeSize(...Style.largestTextSize) }
 
     /// Standard screen chrome: margins, background, Baskerville body text.

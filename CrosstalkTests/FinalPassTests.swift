@@ -158,7 +158,7 @@ final class FinalPassTests: XCTestCase {
 
     // MARK: Text size
 
-    /// One cap for the root and for every separately presented screen.
+    /// One cap, used by the root and by the card's own full-screen cover.
     @MainActor
     func testTextSizeCapIsTheLargestStandardSize() {
         XCTAssertEqual(Style.largestTextSize, .xxxLarge)

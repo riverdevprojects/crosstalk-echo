@@ -173,9 +173,6 @@ struct PracticeTutorialView: View {
         .padding(.horizontal, Style.screenMargin)
         .foregroundStyle(AfterHours.text)
         .background(AfterHours.ink.ignoresSafeArea())
-        // Shown in its own full-screen cover, so it applies the text-size cap
-        // itself. (`textSize` above still reads the size it was given.)
-        .cappedTextSize()
         .sheet(isPresented: $showingRules) { RulesView() }
         .onChange(of: model.feedback) { message in
             if let message { VoiceOver.announce(message) }

@@ -193,7 +193,5 @@ struct RulesView: View {
         .padding(.horizontal, Style.screenMargin)
         .foregroundStyle(AfterHours.text)
         .background(AfterHours.ink.ignoresSafeArea())
-        // Shown in its own sheet, so it applies the text-size cap itself.
-        .cappedTextSize()
     }
 }

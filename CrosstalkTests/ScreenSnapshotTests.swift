@@ -56,6 +56,7 @@ final class ScreenSnapshotTests: XCTestCase {
         templates preset: PartyTemplateStore? = nil,
         draftNames: [String] = ["Alex", "Bea", "Cam"],
         statsStore: StatsStore? = nil,
+        screen: AppModel.Screen = .home,
         @ViewBuilder _ view: () -> V
     ) throws {
         // Every fixture gets its own isolated stats: nothing here can touch
@@ -64,6 +65,8 @@ final class ScreenSnapshotTests: XCTestCase {
         if withSampleStats { sampleStats(stats) }
         let app = AppModel(stats: stats)
         app.draftPlayers = draftNames.map { Player(name: $0) }
+        // Only RootView reads this; it picks the screen RootView shows.
+        app.screen = screen
         let themes = ThemeStore(defaults: UserDefaults(suiteName: "snap-\(UUID())")!)
         let templates = preset ?? Self.sampleTemplates().store
 
@@ -191,7 +194,8 @@ final class ScreenSnapshotTests: XCTestCase {
     func testRenderStressScreens() throws {
         let big = DynamicTypeSize.xxxLarge
         let names = (1...GameRules.maxPlayers).map { i in
-            String("Maximilian Featherstonehaugh \(i)".prefix(GameRules.maxNameLength))
+            let suffix = " \(i)"
+            return String("Maximilian Featherstonehaugh".prefix(GameRules.maxNameLength - suffix.count)) + suffix
         }
         let theme = ThemeStore.loadBundledThemes(bundle: Bundle(for: GameSession.self)).first { $0.id == "pirate" }!
         let s = GameSession(players: names.map { Player(name: $0) }, theme: theme, rng: SeededRNG(seed: 7))
@@ -214,5 +218,80 @@ final class ScreenSnapshotTests: XCTestCase {
         longStats.record(CompletedRound(echoName: names[0], clueGiverNames: [names[1], names[2], names[1]]))
         longStats.record(CompletedRound(echoName: names[3], clueGiverNames: [names[2]]))
         try render("27-stress-stats", textSize: big, statsStore: longStats) { StatsView() }
+    }
+
+    /// Large text on the smallest screen the app runs on, plus the screens the
+    /// stress test above leaves out. "iPhone8Zoomed" is an iPhone 8 or SE with
+    /// Display Zoom: 320 x 568 points.
+    ///
+    /// The root and the card cap text at `Style.largestTextSize`, so the
+    /// "past-cap" images (rendered at accessibility5) should look exactly like
+    /// their capped twins. The rules and practice are not capped: they scroll,
+    /// and practice has its own one-column layout at the accessibility sizes.
+    func testRenderAccessibilityScreens() throws {
+        let big = Style.largestTextSize
+        let huge = DynamicTypeSize.accessibility5
+        let zoomed = ("iPhone8Zoomed", CGSize(width: 320, height: 568))
+        let phones = sizes + [zoomed]
+        let names = (1...GameRules.maxPlayers).map { i in
+            let suffix = " \(i)"
+            return String("Maximilian Featherstonehaugh".prefix(GameRules.maxNameLength - suffix.count)) + suffix
+        }
+
+        XCTAssertEqual(Set(names).count, GameRules.maxPlayers)
+
+        // Lists that scroll under fixed controls (Back, Save party, Start Game).
+        try render("a11y-01-setup-full", textSize: big, phoneSizes: phones, draftNames: names) { SetupView() }
+        try render("a11y-01-setup-full", dark: true, textSize: big, phoneSizes: [zoomed], draftNames: names) { SetupView() }
+        try render("a11y-02-themes", textSize: big, phoneSizes: phones) { ThemePickerView() }
+        try render("a11y-03-settings", textSize: big, phoneSizes: phones) { SettingsView() }
+        try render("a11y-04-stats", textSize: big, phoneSizes: [zoomed], withSampleStats: true) { StatsView() }
+
+        // A whole round on the smallest screen, with the longest names.
+        let theme = ThemeStore.loadBundledThemes(bundle: Bundle(for: GameSession.self)).first { $0.id == "pirate" }!
+        let s = GameSession(players: names.map { Player(name: $0) }, theme: theme, rng: SeededRNG(seed: 7))
+        let wordCard = CardView(name: names[0], card: .word("tug of war"), accent: Style.team1) {}
+        try render("a11y-05-home", textSize: big, phoneSizes: [zoomed]) { HomeView() }
+        try render("a11y-06-reveal", textSize: big, phoneSizes: [zoomed]) { GameView(session: s) }
+        try render("a11y-07-card-echo", textSize: big, phoneSizes: [zoomed]) {
+            CardView(name: names[0], card: .echo(themeName: "Movies & TV"), accent: Style.team2) {}
+        }
+        try render("a11y-08-card-word", textSize: big, phoneSizes: [zoomed]) { wordCard }
+        for p in s.teams.flatMap(\.players) { s.markRevealed(p) }
+        try render("a11y-09-hint", textSize: big, phoneSizes: [zoomed]) { GameView(session: s) }
+        try render("a11y-09-hint", dark: true, textSize: big, phoneSizes: [zoomed]) { GameView(session: s) }
+        s.exitRound()
+        try render("a11y-10-which-echo-got-it", textSize: big, phoneSizes: [zoomed]) { GameView(session: s) }
+        s.recordWinner(s.round.echoes[1])
+        try render("a11y-11-results", textSize: big, phoneSizes: [zoomed]) { GameView(session: s) }
+
+        // Past the cap. Compare with a11y-08, a11y-05 and a11y-01 (iPhone8Zoomed).
+        try render("a11y-12-card-word-past-cap", textSize: huge, phoneSizes: [zoomed]) { wordCard }
+        try render("a11y-13-root-home-past-cap", textSize: huge, phoneSizes: [zoomed]) { RootView() }
+        try render("a11y-14-root-setup-past-cap", textSize: huge, phoneSizes: [zoomed],
+                   draftNames: names, screen: .setup) { RootView() }
+
+        // Not capped: these scroll at the largest accessibility size.
+        try render("a11y-15-rules", textSize: huge, phoneSizes: phones) { RulesView() }
+        let model = PracticeTutorialModel()
+        func practice(_ name: String) throws {
+            try render("a11y-16-practice-\(name)", textSize: huge, phoneSizes: [sizes[0], zoomed]) {
+                PracticeTutorialView(model: model, staticPointer: true)
+            }
+        }
+        try practice("1-intro")
+        model.advance(expected: .intro)
+        for index in 0..<model.samples.count {
+            model.advance(expected: .reveal(index))
+            if index == 0 { try practice("2-card") }
+            model.advance(expected: .card(index))
+        }
+        model.advance(expected: .firstHint)
+        model.advance(expected: .secondHint)
+        XCTAssertEqual(model.step, .winner)
+        try practice("3-which-echo")
+        model.advance(expected: .winner, echo: model.guessingEcho)
+        XCTAssertEqual(model.step, .results)
+        try practice("4-result")
     }
 }
