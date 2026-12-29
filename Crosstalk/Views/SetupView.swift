@@ -39,8 +39,9 @@ struct SetupView: View {
                 leading: ("Back", { app.screen = .home }),
                 leadingArrow: true,
                 leadingIdentifier: "screen-back",
-                trailing: saveAction,
-                trailingIdentifier: "setup-save-party"
+                // With the keyboard up this spot closes it; otherwise it saves.
+                trailing: nameFieldFocused ? ("Done", { nameFieldFocused = false }) : saveAction,
+                trailingIdentifier: nameFieldFocused ? "setup-done" : "setup-save-party"
             )
 
             ScrollViewReader { proxy in

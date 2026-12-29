@@ -88,7 +88,7 @@ struct TopBar: View {
             }
             Spacer()
             if let trailing {
-                // Only Setup's Save party uses this; it gets the faint outline.
+                // Only Setup's Save party / Done uses this; it gets the faint outline.
                 Button(trailing.0, action: trailing.1)
                     .buttonStyle(.outlineLink)
                     .accessibilityIdentifier(trailingIdentifier)

@@ -81,6 +81,24 @@ final class CrosstalkUITests: CrosstalkUITestCase {
 
     // MARK: Save party, one-tap start, Exit
 
+    func testTopRightIsDoneWhileTypingAndSavePartyAfter() throws {
+        let app = launch(suite: "setup-done")
+        let field = openSetup(app)
+        let done = app.buttons["setup-done"]
+        let save = app.buttons["setup-save-party"]
+        tap(field, until: done, "Done while typing")
+        XCTAssertFalse(save.exists)
+        app.typeText("Ana")
+        tap(app.buttons["setup-add-button"], until: app.staticTexts["Ana"], "Ana's row")
+        XCTAssertTrue(done.exists, "Still typing, still Done")
+        XCTAssertFalse(save.exists)
+        attachScreenshot(app, "setup-keyboard-up-done")
+        tap(done, until: save, "Save party once the keyboard is down")
+        XCTAssertFalse(done.exists)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        attachScreenshot(app, "setup-keyboard-down-save-party")
+    }
+
     func testSavePartyClearsNamesPointsAtItAndOneTapStartsTheNextGame() throws {
         let app = launch(suite: "party")
         let field = openSetup(app)
