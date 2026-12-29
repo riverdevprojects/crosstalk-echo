@@ -119,6 +119,7 @@ final class AppModel: ObservableObject {
 
 struct RootView: View {
     @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var themes: ThemeStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     @State private var direction = PushDirection()
@@ -165,5 +166,7 @@ struct RootView: View {
         // standard size. The accessibility sizes beyond that would push the
         // Next hint / Echo got it buttons off the fixed-height game screens.
         .cappedTextSize()
+        // The Settings choice, not the phone's. Covers sheets and alerts too.
+        .preferredColorScheme(themes.usesDarkMode ? .dark : .light)
     }
 }

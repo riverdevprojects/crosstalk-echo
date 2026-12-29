@@ -44,15 +44,17 @@ struct HomeView: View {
     }
 }
 
+/// The game, rules and practice palette: navy in dark mode, pale blue-grey in
+/// light mode.
 enum AfterHours {
-    static let ink = Color(red: 17 / 255, green: 23 / 255, blue: 41 / 255)
-    static let text = Color(red: 243 / 255, green: 244 / 255, blue: 253 / 255)
-    static let cool = Color(red: 181 / 255, green: 196 / 255, blue: 250 / 255)
-    static let warm = Color(red: 255 / 255, green: 200 / 255, blue: 145 / 255)
-    static let muted = Color(red: 193 / 255, green: 203 / 255, blue: 226 / 255)
-    static let panel = Color(red: 28 / 255, green: 38 / 255, blue: 63 / 255)
-    static let card = Color(red: 25 / 255, green: 39 / 255, blue: 70 / 255)
-    static let cardLight = Color(red: 48 / 255, green: 69 / 255, blue: 121 / 255)
+    static let ink = Style.dynamic(light: 0xF6F7FC, dark: 0x111729)
+    static let text = Style.dynamic(light: 0x111729, dark: 0xF3F4FD)
+    static let cool = Style.dynamic(light: 0x34489C, dark: 0xB5C4FA)
+    static let warm = Style.dynamic(light: 0x944608, dark: 0xFFC891)
+    static let muted = Style.dynamic(light: 0x47506B, dark: 0xC1CBE2)
+    static let panel = Style.dynamic(light: 0xE9ECF7, dark: 0x1C263F)
+    static let card = Style.dynamic(light: 0xEEF1FB, dark: 0x192746)
+    static let cardLight = Style.dynamic(light: 0xE0E6F8, dark: 0x304579)
     static let line = cool.opacity(0.28)
 }
 

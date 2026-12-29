@@ -69,7 +69,7 @@ enum Style {
     /// Light wash of a team color behind a player's card.
     static let cardTintOpacity: Double = 0.08
 
-    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+    static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
             UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
         })

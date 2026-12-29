@@ -79,6 +79,43 @@ final class CrosstalkUITests: CrosstalkUITestCase {
         XCTAssertTrue(app.buttons["setup-start-button"].exists)
     }
 
+    // MARK: Appearance
+
+    func testDarkIsDefaultAndTheSettingsSwitchStaysOffAfterRelaunch() throws {
+        var app = launch(suite: "appearance")
+        requireExists(app.buttons["home-settings"], "Home")
+        attachScreenshot(app, "appearance-dark-1-home")
+        let toggle = app.switches["settings-dark-mode"].firstMatch
+        tap(app.buttons["home-settings"], until: toggle, "Settings")
+        XCTAssertEqual(toggle.value as? String, "1", "Dark is the default")
+        attachScreenshot(app, "appearance-dark-2-settings")
+        back(app, until: app.buttons["home-start"], "Home")
+        startGame(app)
+        attachScreenshot(app, "appearance-dark-3-game")
+
+        app.terminate()
+        app = launch(suite: "appearance", reset: false)
+        let again = app.switches["settings-dark-mode"].firstMatch
+        tap(app.buttons["home-settings"], until: again, "Settings")
+        // The switch control sits at the trailing edge of its row.
+        again.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: again)
+        XCTAssertEqual(XCTWaiter.wait(for: [off], timeout: 5), .completed, "Switched to light")
+        attachScreenshot(app, "appearance-light-2-settings")
+
+        app.terminate()
+        app = launch(suite: "appearance", reset: false)
+        requireExists(app.buttons["home-start"], "Home")
+        attachScreenshot(app, "appearance-light-1-home")
+        startGame(app)
+        attachScreenshot(app, "appearance-light-3-game")
+        app.terminate()
+        app = launch(suite: "appearance", reset: false)
+        let still = app.switches["settings-dark-mode"].firstMatch
+        tap(app.buttons["home-settings"], until: still, "Settings")
+        XCTAssertEqual(still.value as? String, "0", "Light was remembered")
+    }
+
     // MARK: Save party, one-tap start, Exit
 
     func testTopRightIsDoneWhileTypingAndSavePartyAfter() throws {

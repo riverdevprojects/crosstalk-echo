@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Home > Settings. For now it holds one entry, Stats.
+/// Home > Settings: Stats and the dark mode switch.
 struct SettingsView: View {
     @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var themes: ThemeStore
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,6 +37,13 @@ struct SettingsView: View {
                         .foregroundStyle(Style.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Style.hairGap)
+
+                    Toggle(isOn: $themes.usesDarkMode) {
+                        Text("Dark mode").font(Style.headline)
+                    }
+                    .box()
+                    .padding(.top, Style.gap)
+                    .accessibilityIdentifier("settings-dark-mode")
                 }
                 .padding(.bottom, Style.screenMargin)
             }

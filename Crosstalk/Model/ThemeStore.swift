@@ -5,16 +5,23 @@ import Foundation
 final class ThemeStore: ObservableObject {
     static let defaultThemeID = "pirate"
     private static let selectionKey = "selectedThemeID"
+    private static let darkModeKey = "usesDarkMode"
 
     let themes: [WordTheme]
     @Published var selectedID: String {
         didSet { defaults.set(selectedID, forKey: Self.selectionKey) }
     }
 
+    /// The app's appearance, set in Settings. Dark until someone turns it off.
+    @Published var usesDarkMode: Bool {
+        didSet { defaults.set(usesDarkMode, forKey: Self.darkModeKey) }
+    }
+
     private let defaults: UserDefaults
 
     init(themes: [WordTheme]? = nil, defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        usesDarkMode = defaults.object(forKey: Self.darkModeKey) as? Bool ?? true
         var seenIDs = Set<String>()
         let loaded = (themes ?? Self.loadBundledThemes())
             .filter { !$0.cleanWords.isEmpty }
