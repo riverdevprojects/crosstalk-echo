@@ -2,8 +2,8 @@ import SwiftUI
 import XCTest
 @testable import Crosstalk
 
-/// Regressions for the December 24 final pass: the in-game Back on the Echo
-/// picker, re-entrant game starts, Setup's count and VoiceOver wording, what a
+/// Regressions for the December 24 final pass: the in-game Exit and the Echo
+/// picker's Back to hints, re-entrant game starts, Setup's count and VoiceOver wording, what a
 /// saved party's hint promises, the tutorial pointer's stillness rules, and
 /// the text-size cap. Every store uses its own throwaway defaults suite; none
 /// of these tests can read or write the app's real stats, parties or theme.
@@ -24,22 +24,22 @@ final class FinalPassTests: XCTestCase {
         return UserDefaults(suiteName: name)!
     }
 
-    // MARK: In-game Back
+    // MARK: In-game Exit
 
-    /// The picker used to show a top Back that asked "End this game?" next to
-    /// a Back to hints that went to the hint. Now Back is one step back
-    /// everywhere: from the picker that is the hint, with nothing to confirm.
+    /// The top-left Exit (identifier "game-back") goes straight Home from a
+    /// card list, the hints and the picker, with no "End this game?" to
+    /// confirm. Going back to the hint is the picker's own Back to hints.
     @MainActor
-    func testBackOnThePickerIsBackToHintsAndElsewhereAsksBeforeLeaving() {
-        XCTAssertEqual(GameView.backAction(for: .reveal(teamIndex: 0)), .confirmLeavingGame)
-        XCTAssertEqual(GameView.backAction(for: .reveal(teamIndex: 1)), .confirmLeavingGame)
-        XCTAssertEqual(GameView.backAction(for: .hinting), .confirmLeavingGame)
-        XCTAssertEqual(GameView.backAction(for: .pickWinner), .backToHints)
+    func testExitLeavesTheGameFromEveryInGameScreenWithoutAsking() {
+        XCTAssertEqual(GameView.backAction(for: .reveal(teamIndex: 0)), .exitGame)
+        XCTAssertEqual(GameView.backAction(for: .reveal(teamIndex: 1)), .exitGame)
+        XCTAssertEqual(GameView.backAction(for: .hinting), .exitGame)
+        XCTAssertEqual(GameView.backAction(for: .pickWinner), .exitGame)
         XCTAssertEqual(GameView.backAction(for: .results(echo: Player(name: "Ana"))), .none)
     }
 
-    /// What the picker's Back does to the session: exactly what Back to hints
-    /// does, and a later confirm still counts the round once.
+    /// What the picker's Back to hints does to the session, and a later
+    /// choice still counts the round once.
     func testPickerBackKeepsTheSameClueAndRecordsNothingUntilAnEchoIsChosen() throws {
         let defaults = isolatedDefaults()
         let stats = StatsStore(defaults: defaults)
@@ -50,7 +50,7 @@ final class FinalPassTests: XCTestCase {
         let clue = session.currentHint
 
         session.exitRound()
-        session.resumeHinting() // the action behind both Backs on the picker
+        session.resumeHinting() // the action behind Back to hints on the picker
         XCTAssertEqual(session.phase, .hinting)
         XCTAssertEqual(session.currentHint, clue)
         XCTAssertEqual(session.scores, [0, 0])

@@ -1,8 +1,8 @@
 import XCTest
 
 /// Real games, start to score: cards for both teams, alternating hints, the
-/// named Echo picker, the running score across Play again, and Stats. Also the
-/// in-game Back on each screen, and quick double taps on buttons that line up
+/// named Echo picker, the running score across Play again, and Stats. Also
+/// leaving a game (Back to hints, Exit), and quick double taps on buttons that line up
 /// with the next screen's buttons.
 @MainActor
 final class RoundFlowUITests: CrosstalkUITestCase {
@@ -76,30 +76,34 @@ final class RoundFlowUITests: CrosstalkUITestCase {
         requireExists(app.staticTexts["2 rounds counted. Practice and unfinished rounds are not."], "The round count")
     }
 
-    // MARK: Back in a game
+    // MARK: Leaving a game
 
-    func testBackOnThePickerGoesBackToTheSameHintWithoutAsking() throws {
+    func testBackToHintsKeepsTheClueAndExitGoesStraightHome() throws {
         let app = launch(suite: "picker-back")
         startGame(app)
         reveal(app)
         let clueText = nextHint(app, to: 2).label
         let sameClue = element(app, "hint-current", label: clueText)
 
-        // On "Which Echo got it?" the top Back is one step back: the same hint,
-        // like Back to hints, with nothing to confirm and nothing recorded.
+        // On "Which Echo got it?" the bottom Back to hints goes back to the
+        // same hint, with nothing recorded.
         openPicker(app)
-        tap(app.buttons["game-back"], until: app.buttons["hint-next"], "Back to the hints")
+        XCTAssertEqual(app.buttons["game-back"].label, "Exit", "The picker's top button is Exit")
+        tap(app.buttons["winner-back"], until: app.buttons["hint-next"], "Back to the hints")
         requireExists(sameClue, "The same clue and hinter")
         requireGone(app.buttons["winner-echo-0"], "Which Echo got it?")
-        XCTAssertFalse(app.buttons["End game"].exists, "Nothing to confirm")
 
-        // On the hints, Back would leave the game, so it asks first.
-        tap(app.buttons["game-back"], until: app.buttons["End game"], "End this game?")
-        keepPlaying(app)
-        requireExists(sameClue, "Still on the same hint")
+        // On the hints, Exit sits top left, before the title.
+        let exit = app.buttons["game-back"]
+        let title = app.staticTexts["after-hours-title"]
+        requireExists(title, "The hints' title")
+        XCTAssertEqual(exit.label, "Exit")
+        XCTAssertLessThanOrEqual(exit.frame.maxX, title.frame.minX, "Exit is left of the title")
 
-        // Ending the game there throws the unfinished round away uncounted.
+        // Exit leaves at once, with nothing to confirm, and the unfinished
+        // round is thrown away uncounted.
         endGame(app)
+        XCTAssertFalse(app.buttons["End game"].exists, "Nothing to confirm")
         openStats(app)
         requireExists(element(app, "stats-empty"), "An abandoned round is not counted")
     }

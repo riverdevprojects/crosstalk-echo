@@ -264,23 +264,10 @@ class CrosstalkUITestCase: XCTestCase {
         return rest.split(whereSeparator: { !$0.isNumber }).first.flatMap { Int($0) }
     }
 
-    /// Back > End game, from a card list or the hints.
+    /// Exit, from a card list, the hints or the picker: straight Home, with
+    /// nothing to confirm.
     func endGame(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        tap(app.buttons["game-back"], until: app.buttons["End game"], "End this game?", file: file, line: line)
-        tap(app.buttons["End game"], until: app.buttons["home-start"], "Home", file: file, line: line)
-    }
-
-    /// Closes "End this game?" without ending anything. Newer iOS can show it
-    /// as a popover without a Keep playing button; tapping outside closes it.
-    func keepPlaying(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let end = app.buttons["End game"]
-        let keep = app.buttons["Keep playing"]
-        if keep.exists {
-            keep.tap()
-        } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.2)).tap()
-        }
-        requireGone(end, "End this game?", file: file, line: line)
+        tap(app.buttons["game-back"], until: app.buttons["home-start"], "Home", file: file, line: line)
     }
 
     // MARK: Screenshots

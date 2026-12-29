@@ -49,6 +49,13 @@ final class LargeTextUITests: CrosstalkUITestCase {
         reveal(app, names: longNames, count: longNames.count - 1)
         requireExists(app.buttons["hint-next"], "The first hint")
         requireHittable([app.buttons["hint-next"], app.buttons["hint-echo-got-it"], app.buttons["game-back"]], "Hints")
+        // Exit moved to the top left: the title sits after it, on one line.
+        let hintExit = app.buttons["game-back"]
+        let hintTitle = app.staticTexts["after-hours-title"]
+        requireExists(hintTitle, "Crosstalk title in the hints header")
+        XCTAssertEqual(hintExit.label, "Exit")
+        XCTAssertLessThanOrEqual(hintExit.frame.maxX, hintTitle.frame.minX, "The title must not overlap Exit")
+        XCTAssertLessThanOrEqual(hintTitle.frame.height, 110, "The title must not wrap into several lines")
         attachScreenshot(app, "large-text-05-hint")
 
         openPicker(app)

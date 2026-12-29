@@ -37,6 +37,7 @@ struct SetupView: View {
         VStack(spacing: 0) {
             TopBar(
                 leading: ("Back", { app.screen = .home }),
+                leadingArrow: true,
                 leadingIdentifier: "screen-back",
                 trailing: saveAction,
                 trailingIdentifier: "setup-save-party"

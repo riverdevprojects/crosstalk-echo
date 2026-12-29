@@ -79,7 +79,7 @@ final class CrosstalkUITests: CrosstalkUITestCase {
         XCTAssertTrue(app.buttons["setup-start-button"].exists)
     }
 
-    // MARK: Save party, one-tap start, Back
+    // MARK: Save party, one-tap start, Exit
 
     func testSavePartyClearsNamesPointsAtItAndOneTapStartsTheNextGame() throws {
         let app = launch(suite: "party")
@@ -113,14 +113,14 @@ final class CrosstalkUITests: CrosstalkUITestCase {
         tap(party, until: cardList(app), "The first card list")
         requireGone(app.buttons["setup-start-button"], "Setup")
 
-        // Back asks first; tapping once never throws the game away.
-        let back = app.buttons["game-back"]
-        requireExists(back, "Back")
-        XCTAssertEqual(back.label, "Back")
-        tap(back, until: app.buttons["End game"], "The End game question")
-        requireExists(app.staticTexts["End this game?"], "The End game question")
-        keepPlaying(app)
-        requireExists(cardList(app), "Still in the game")
+        // Exit goes straight Home; there is no question to answer.
+        let exit = app.buttons["game-back"]
+        requireExists(exit, "Exit")
+        XCTAssertEqual(exit.label, "Exit")
+        tap(exit, until: app.buttons["home-start"], "Home")
+        XCTAssertFalse(app.staticTexts["End this game?"].exists, "Nothing to confirm")
+        XCTAssertFalse(app.buttons["End game"].exists, "Nothing to confirm")
+        requireGone(cardList(app), "The card list")
     }
 
     // MARK: Named winner, cancel, persistence

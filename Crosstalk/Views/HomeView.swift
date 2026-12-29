@@ -27,10 +27,10 @@ struct HomeView: View {
 
             HStack(spacing: Style.screenMargin) {
                 Button("How to play") { showingPractice = true }
-                    .buttonStyle(.textLink)
+                    .buttonStyle(.outlineLink)
                     .accessibilityIdentifier("home-how-to-play")
                 Button("Settings") { app.screen = .settings }
-                    .buttonStyle(.textLink)
+                    .buttonStyle(.outlineLink)
                     .accessibilityIdentifier("home-settings")
             }
             .padding(.bottom, Style.gap)
@@ -61,11 +61,15 @@ struct AfterHoursHeader: View {
     let actionTitle: String
     /// Draws a small back arrow before the action's title.
     var showsBackArrow = false
+    /// Puts the action before the title (the in-game Exit) instead of at the
+    /// trailing edge (the rules' Close).
+    var actionLeading = false
     var actionIdentifier = ""
     let action: () -> Void
 
     var body: some View {
         HStack(spacing: Style.gap) {
+            if actionLeading { actionButton }
             Text("Crosstalk")
                 .font(Style.font(24, weight: .bold, relativeTo: .title2))
                 .lineLimit(1)
@@ -73,38 +77,42 @@ struct AfterHoursHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("after-hours-title")
             Spacer(minLength: 0)
-            Button(action: action) {
-                if textSize.isAccessibilitySize {
-                    Image(systemName: showsBackArrow ? "chevron.backward" : "xmark")
-                        .font(.system(size: 19, weight: .semibold))
-                        .frame(width: Style.minTouchTarget, height: Style.minTouchTarget)
-                        .overlay(Capsule().strokeBorder(AfterHours.line))
-                        .contentShape(Capsule())
-                } else {
-                    HStack(spacing: Style.hairGap) {
-                        if showsBackArrow {
-                            Image(systemName: "chevron.backward")
-                                .font(Style.backIcon)
-                                .accessibilityHidden(true)
-                        }
-                        Text(actionTitle).lineLimit(1)
-                    }
-                    .font(.subheadline)
-                    .fixedSize()
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .frame(minWidth: Style.minTouchTarget, minHeight: Style.minTouchTarget)
-                    .overlay(Capsule().strokeBorder(AfterHours.line))
-                    .contentShape(Capsule())
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(actionTitle)
-            .accessibilityIdentifier(actionIdentifier)
-            .layoutPriority(1)
+            if !actionLeading { actionButton }
         }
         .foregroundStyle(AfterHours.text)
         .padding(.vertical, Style.tightGap)
+    }
+
+    private var actionButton: some View {
+        Button(action: action) {
+            if textSize.isAccessibilitySize {
+                Image(systemName: showsBackArrow ? "chevron.backward" : "xmark")
+                    .font(.system(size: 19, weight: .semibold))
+                    .frame(width: Style.minTouchTarget, height: Style.minTouchTarget)
+                    .overlay(Capsule().strokeBorder(AfterHours.line))
+                    .contentShape(Capsule())
+            } else {
+                HStack(spacing: Style.hairGap) {
+                    if showsBackArrow {
+                        Image(systemName: "chevron.backward")
+                            .font(Style.backIcon)
+                            .accessibilityHidden(true)
+                    }
+                    Text(actionTitle).lineLimit(1)
+                }
+                .font(.subheadline)
+                .fixedSize()
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(minWidth: Style.minTouchTarget, minHeight: Style.minTouchTarget)
+                .overlay(Capsule().strokeBorder(AfterHours.line))
+                .contentShape(Capsule())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(actionTitle)
+        .accessibilityIdentifier(actionIdentifier)
+        .layoutPriority(1)
     }
 }
 

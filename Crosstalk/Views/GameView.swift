@@ -8,7 +8,6 @@ struct GameView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
 
-    @State private var confirmingQuit = false
     @State private var direction = PushDirection()
 
     var body: some View {
@@ -18,14 +17,14 @@ struct GameView: View {
         }
 
         VStack(spacing: 0) {
-            // Back goes back one step, and asks first whenever that step would
-            // leave the game, so one tap never discards a round.
+            // Exit, top left on every in-game screen, goes straight Home.
             if session.phase == .hinting {
-                AfterHoursHeader(actionTitle: "Back", showsBackArrow: true, actionIdentifier: "game-back") {
+                AfterHoursHeader(actionTitle: "Exit", showsBackArrow: true, actionLeading: true,
+                                 actionIdentifier: "game-back") {
                     back()
                 }
             } else if !isResults {
-                TopBar(leading: ("Back", { back() }), leadingArrow: true, leadingIdentifier: "game-back")
+                TopBar(leading: ("Exit", { back() }), leadingArrow: true, leadingIdentifier: "game-back")
             }
 
             // Overlap the old and new phase while they slide, instead of
@@ -69,12 +68,6 @@ struct GameView: View {
         // The game moves on by itself (Team 2's turn, hinting); tell
         // VoiceOver the screen changed so it reads the new one.
         .onChange(of: session.phase) { _ in VoiceOver.screenChanged() }
-        .confirmationDialog("End this game?", isPresented: $confirmingQuit, titleVisibility: .visible) {
-            Button("End game", role: .destructive) { app.goHome() }
-            Button("Keep playing", role: .cancel) {}
-        } message: {
-            Text("The score will be lost. Rounds you already finished stay in Stats.")
-        }
     }
 
     private var isResults: Bool {
@@ -82,31 +75,27 @@ struct GameView: View {
         return false
     }
 
-    /// What the in-game Back does.
+    /// What the in-game Exit (identifier "game-back") does.
     enum BackAction: Equatable {
-        /// Leaving would discard the round, so "End this game?" asks first.
-        case confirmLeavingGame
-        /// Same as Back to hints: the same clue and hinter, nothing recorded.
-        case backToHints
-        /// Results has no Back; it offers Play again and Home.
+        /// Straight Home, nothing asked. The unfinished round is not counted;
+        /// rounds already finished stay in Stats.
+        case exitGame
+        /// Results has no Exit; it offers Play again and Home.
         case none
     }
 
-    /// Back is one step back. From "Which Echo got it?" that step is the hint it
-    /// came from, so the top Back and Back to hints agree and nothing needs
-    /// confirming. From a card list or the hints, one step back leaves the game.
+    /// Exit leaves the game from a card list, the hints and "Which Echo got
+    /// it?" alike. The picker's own Back to hints is the way back to the hint.
     static func backAction(for phase: GameSession.Phase) -> BackAction {
         switch phase {
-        case .reveal, .hinting: return .confirmLeavingGame
-        case .pickWinner: return .backToHints
+        case .reveal, .hinting, .pickWinner: return .exitGame
         case .results: return .none
         }
     }
 
     private func back() {
         switch Self.backAction(for: session.phase) {
-        case .confirmLeavingGame: confirmingQuit = true
-        case .backToHints: session.resumeHinting()
+        case .exitGame: app.goHome()
         case .none: break
         }
     }

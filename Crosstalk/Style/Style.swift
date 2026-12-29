@@ -394,6 +394,30 @@ extension ButtonStyle where Self == TextLinkStyle {
     static var textLink: TextLinkStyle { TextLinkStyle() }
 }
 
+/// A text link inside a faint, unfilled capsule outline (Home's How to play
+/// and Settings, Setup's Save party). Quieter than any box button.
+struct OutlineLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Style.body)
+            .foregroundStyle(Style.ink)
+            // One line inside the capsule; shrink a little rather than wrap
+            // on the narrowest phones at the largest text size.
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minWidth: Style.minTouchTarget, minHeight: Style.minTouchTarget)
+            .overlay(Capsule().strokeBorder(Style.line, lineWidth: 1))
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.5 : 1)
+    }
+}
+
+extension ButtonStyle where Self == OutlineLinkStyle {
+    static var outlineLink: OutlineLinkStyle { OutlineLinkStyle() }
+}
+
 // MARK: - Checkmark
 
 /// A checkmark that draws itself in when it appears.
