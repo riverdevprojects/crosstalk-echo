@@ -70,7 +70,7 @@ Removed (the behavior no longer exists): `GameEngineTests.testNoWinnerDoesNotSco
 ### Native UI (`CrosstalkUITests/CrosstalkUITests.swift`)
 
 - `testSetupKeyboardOpensOnFirstVisitAddsAndReturnOnlyDismisses`: first navigation into Setup, tap the box padding, software keyboard appears, bottom Add instead of Start Game, one Add button only, add four names with the keyboard kept open, duplicate blocked, Return closes the keyboard, typed text stays and is not added, Start Game returns.
-- `testSavePartyClearsNamesPointsAtItAndOneTapStartsTheNextGame`: Cancel keeps names; Save clears them, shows the arrow ("static" in test launches), marks the party "Just saved", one tap on the party starts the game; Back asks "End this game?" and Keep playing stays.
+- `testSavePartyClearsNamesPointsAtItAndOneTapStartsTheNextGame`: Cancel keeps names; Save clears them, shows the arrow ("static" in test launches), marks the party "Just saved", one tap on the party starts the game; Exit goes straight Home with nothing to confirm.
 - `testCancelThenNamedEchoIsSavedAndSurvivesRelaunch`: Stats empty first; open the named picker, Back to hints keeps the same clue and hinter; choose a named Echo; results credit that name; Stats shows it; terminate, relaunch without reset, the row is still there.
 
 Each test uses its own defaults suite (`CrosstalkUITests-<name>`) and seed 7 and wipes the suite on its first launch. They never touch the app's real defaults.

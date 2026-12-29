@@ -27,8 +27,8 @@ A party game on one iPhone.
 4. Team 1 passes the phone around. Each player taps their name to reveal their card. Everyone sees "Your word is Apple" - except the Echo, whose card says "You are the Echo" (plus the theme, unless theme is None). Hide only works once the card has turned over, so a stray tap can't close it before its owner has seen it.
 5. Once Team 1 is done, the screen auto-switches to Team 2. Same thing.
 6. Then a screen shows who gives the first hint. One person holds the phone and calls it out.
-7. After each verbal hint, the phone holder taps Next hint (moves to the next hinter, on the other team) or Echo got it. Back (with a small arrow, top of the screen) asks "End this game?" first, so one tap never discards a round.
-8. Echo got it opens "Which Echo got it?" with the two Echos' names as the choices (team colors only orient). Back to hints, or the Back arrow at the top (one step back), returns to the exact clue and hinter with nothing recorded and nothing to confirm. Choosing an Echo is final: that Echo's team scores a point and the result is saved to Stats immediately. There is no "No one" choice.
+7. After each verbal hint, the phone holder taps Next hint (moves to the next hinter, on the other team) or Echo got it. Exit (with a small arrow, top left) goes straight Home with no confirmation. The unfinished round and the running score are dropped; finished rounds stay in Stats.
+8. Echo got it opens "Which Echo got it?" with the two Echos' names as the choices (team colors only orient). Back to hints returns to the exact clue and hinter with nothing recorded; Exit at the top leaves the game. Choosing an Echo is final: that Echo's team scores a point and the result is saved to Stats immediately. There is no "No one" choice.
 
 ## Themes
 
